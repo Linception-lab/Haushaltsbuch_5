@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Mein Depot Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<script src="pdf.min.js"></script>
+<script src="plotly.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-row">
+      <button class="hamburger-btn" id="hamburgerBtn" title="Menü öffnen" aria-label="Menü öffnen">☰</button>
+      <h1>Mein Depot Dashboard</h1>
+      <p id="headerSub">Läuft komplett lokal in deinem Browser – keine Cloud, kein Account nötig.</p>
+    </div>
+
+    <div class="theme-switcher" id="themeSwitcher" role="group" aria-label="Darstellung wählen">
+      <button data-theme-value="light" title="Helles Design">☀️</button>
+      <button data-theme-value="dark" title="Dunkles Design">🌙</button>
+      <button data-theme-value="high-contrast" title="Hochkontrast">◐</button>
+      <button data-theme-value="blaulicht" title="Blaulichtfilter">🌇</button>
+      <button data-theme-value="legasthenie" title="Legasthenie-freundliche Schrift">Aa</button>
+    </div>
+
+    <div class="nav-bar">
+      <select id="depotSelect" class="depot-select" title="Depot/Konto wählen">
+        <option value="combined">📊 Gesamtübersicht</option>
+        <optgroup label="Depots">
+          <option value="ing">🏦 ING DiBa Depot</option>
+          <option value="tr">📱 Trade Republic Depot</option>
+        </optgroup>
+        <optgroup label="Konten">
+          <option value="acc_ing_giro">💳 ING DiBa Girokonto</option>
+          <option value="acc_ing_extra">💰 ING DiBa Extra-Konto</option>
+          <option value="acc_tr_giro">📱 Trade Republic Girokonto</option>
+        </optgroup>
+      </select>
+      <button class="mode-chip" id="modeChip" type="button" aria-label="Depot oder Konto wählen"></button>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn" id="exportBtnHeader" title="Sichert alle deine Daten (beide Depots, Einzahlungen, Kurse, Konten) als JSON-Backup">⬇ Backup</button>
+      <button class="btn" id="importBtnHeader" title="Laedt eine zuvor exportierte Backup-Datei">⬆ Backup</button>
+      <input type="file" id="importInputHeader" accept="application/json" style="display:none">
+      <button class="btn" id="exportCsvBtn" title="Exportiert alle Depot-Positionen, Einzahlungen und Kontobuchungen (beide Depots + alle Konten) als eine CSV-Datei">📄 CSV-Export (alles)</button>
+    </div>
+  </header>
+
+  <div class="nav-overlay" id="navOverlay">
+    <div class="nav-panel">
+      <button class="nav-panel-close" id="navPanelClose" aria-label="Menü schließen">✕</button>
+      <h3>Übersicht</h3>
+      <button class="nav-panel-item" data-value="combined">📊 Gesamtübersicht</button>
+      <h3>Depots</h3>
+      <button class="nav-panel-item" data-value="ing">🏦 ING DiBa Depot</button>
+      <button class="nav-panel-item" data-value="tr">📱 Trade Republic Depot</button>
+      <h3>Konten</h3>
+      <button class="nav-panel-item" data-value="acc_ing_giro">💳 ING DiBa Girokonto</button>
+      <button class="nav-panel-item" data-value="acc_ing_extra">💰 ING DiBa Extra-Konto</button>
+      <button class="nav-panel-item" data-value="acc_tr_giro">📱 Trade Republic Girokonto</button>
+      <h3>Daten</h3>
+      <button class="nav-panel-item" data-action="exportBtnHeader">⬇ Backup exportieren</button>
+      <button class="nav-panel-item" data-action="importBtnHeader">⬆ Backup importieren</button>
+      <button class="nav-panel-item" data-action="exportCsvBtn">📄 CSV-Export (alles)</button>
+    </div>
+  </div>
+
+  <div id="backupFallback" class="backup-fallback" style="display:none; margin-bottom:18px;"></div>
+
+  <div class="log" id="log"></div>
+
+  <div id="dashboard"></div>
+
+  <button class="back-to-top" id="backToTopBtn" title="Nach oben" aria-label="Nach oben scrollen">↑</button>
+
+  <footer>Alle Daten bleiben in diesem Browser gespeichert (localStorage) · keine Anlageberatung</footer>
+</div>
+<script src="app.js"></script>
+</body></html>
