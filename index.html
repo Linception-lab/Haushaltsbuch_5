@@ -23,7 +23,7 @@
       <button data-theme-value="dark" title="Dunkles Design">🌙</button>
       <button data-theme-value="high-contrast" title="Hochkontrast">◐</button>
       <button data-theme-value="blaulicht" title="Blaulichtfilter">🌇</button>
-      <button data-theme-value="legasthenie" title="Legasthenie-freundliche Schrift">Aa</button>
+      <button data-theme-value="legasthenie" title="Legasthenie-freundliche Schrift">📖</button>
     </div>
 
     <div class="nav-bar">
@@ -47,6 +47,7 @@
       <button class="btn" id="importBtnHeader" title="Laedt eine zuvor exportierte Backup-Datei">⬆ Backup</button>
       <input type="file" id="importInputHeader" accept="application/json" style="display:none">
       <button class="btn" id="exportCsvBtn" title="Exportiert alle Depot-Positionen, Einzahlungen und Kontobuchungen (beide Depots + alle Konten) als eine CSV-Datei">📄 CSV-Export (alles)</button>
+      <button class="btn danger-outline" id="resetBtnHeader" type="button" title="Löscht alle in diesem Browser gespeicherten Daten (mit Bestätigung)">🗑 Alle Daten löschen</button>
     </div>
   </header>
 
@@ -66,6 +67,7 @@
       <button class="nav-panel-item" data-action="exportBtnHeader">⬇ Backup exportieren</button>
       <button class="nav-panel-item" data-action="importBtnHeader">⬆ Backup importieren</button>
       <button class="nav-panel-item" data-action="exportCsvBtn">📄 CSV-Export (alles)</button>
+      <button class="nav-panel-item danger" data-action="resetBtnHeader">🗑 Alle Daten löschen …</button>
     </div>
   </div>
 
@@ -74,6 +76,21 @@
   <div class="log" id="log"></div>
 
   <div id="dashboard"></div>
+
+  <div class="modal-overlay" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <div class="modal">
+      <h3 id="resetTitle">⚠️ Alle Daten löschen?</h3>
+      <p>Gelöscht wird alles, was in diesem Browser gespeichert ist: Depots (Stichtage, Einzahlungen, Kurse, manuelle Positionen),
+      Konten (Buchungen, Daueraufträge, Startsalden), Kursverläufe und Symbole. Danach startet die App wieder mit den Beispieldaten.
+      <b>Das lässt sich nicht rückgängig machen.</b></p>
+      <button class="btn block" id="resetBackupBtn" type="button">⬇ Zuerst ein Backup exportieren</button>
+      <label class="check"><input type="checkbox" id="resetConfirmCheck"><span>Ja, ich möchte wirklich alle Daten löschen.</span></label>
+      <div class="modal-actions">
+        <button class="btn" id="resetCancelBtn" type="button">Abbrechen</button>
+        <button class="btn danger" id="resetConfirmBtn" type="button" disabled>Endgültig löschen</button>
+      </div>
+    </div>
+  </div>
 
   <button class="back-to-top" id="backToTopBtn" title="Nach oben" aria-label="Nach oben scrollen">↑</button>
 

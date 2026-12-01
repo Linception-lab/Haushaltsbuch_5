@@ -22,7 +22,7 @@
   let chartRange = "max"; // "1d" | "1w" | "1m" | "6m" | "1y" | "3y" | "max" | "custom"
   let customRangeFrom = null;
   let customRangeTo = null;
-  let txnFilterState = { query: "", from: "", to: "" };
+  let txnFilterState = { query: "", year: todayIsoLocal().slice(0, 4), month: todayIsoLocal().slice(5, 7) };
 
   // Berechnet [von, bis] (ISO-Datumsstrings) fuer die Plotly xaxis.range je nach gewaehltem Zeitraum.
   // Gibt null zurueck fuer "max" (kein Zoom, Plotly skaliert automatisch auf alle Daten).
@@ -219,13 +219,26 @@
 
   // ============================================================
   // Konten (Haushaltsbuch) - Girokonten/Tagesgeld, getrennt von den Wertpapierdepots.
-  // Startsalden Stand 12.07.2026 (vom Nutzer angegeben), keine Transaktionshistorie davor.
+  // Die Startsalden unten sind nur Beispielwerte. Eigene Werte stellst du in der App ein
+  // (Konto > Buchungen > "Startsaldo festlegen"); sie werden nur lokal im Browser gespeichert.
   // ============================================================
   const ACCOUNTS = {
-    acc_ing_giro: { label: "ING DiBa Girokonto", icon: "💳", startBalance: 100.39, startDate: "2026-07-12" },
-    acc_ing_extra: { label: "ING DiBa Extra-Konto", icon: "💰", startBalance: 0, startDate: "2026-07-12" },
-    acc_tr_giro: { label: "Trade Republic Girokonto", icon: "📱", startBalance: 369.55, startDate: "2026-07-12" },
+    acc_ing_giro: { label: "ING DiBa Girokonto", icon: "💳", startBalance: 1200, startDate: "2026-01-01" },
+    acc_ing_extra: { label: "ING DiBa Extra-Konto", icon: "💰", startBalance: 0, startDate: "2026-01-01" },
+    acc_tr_giro: { label: "Trade Republic Girokonto", icon: "📱", startBalance: 500, startDate: "2026-01-01" },
   };
+  const ACCOUNT_DEFAULTS = JSON.parse(JSON.stringify(ACCOUNTS));
+  function applyStoredAccountStarts() {
+    for (const id of Object.keys(ACCOUNTS)) {
+      const r = storage.get("accstart:" + id);
+      if (!r) continue;
+      try {
+        const v = JSON.parse(r.value);
+        if (typeof v.startBalance === "number" && v.startDate) { ACCOUNTS[id].startBalance = v.startBalance; ACCOUNTS[id].startDate = v.startDate; }
+      } catch (e) { /* ignorieren */ }
+    }
+  }
+  applyStoredAccountStarts();
   const EXPENSE_CATEGORIES = ["Lebensmittel", "Miete/Wohnen", "Transport", "Freizeit & Hobby", "Shopping", "Gesundheit", "Versicherung", "Abo/Streaming", "Restaurant/Café", "Sonstiges"];
   const INCOME_CATEGORIES = ["Gehalt", "Nebeneinkommen", "Erstattung", "Geschenk", "Sonstiges"];
 
@@ -1374,10 +1387,13 @@
 
     // ---- Buchungen-Tabelle ----
     const typeLabel = { expense: "Ausgabe", income: "Einnahme", transfer_out: "Umbuchung →", transfer_in: "Umbuchung ←", invest_out: "Depot-Einzahlung →" };
+    const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+    const txnYears = Array.from(new Set(txns.map((t) => t.date.slice(0, 4)).concat([todayIsoLocal().slice(0, 4)])))
+      .concat(txnFilterState.year !== "all" ? [txnFilterState.year] : []).filter((y, i, a) => a.indexOf(y) === i).sort().reverse();
     const txnRows = [...txns].sort((a, b) => b.date.localeCompare(a.date)).map((t) => {
       const searchText = [isoToDisplay(t.date), fmtEur(t.amount), typeLabel[t.type] || t.type, t.category || "", t.note || ""].join(" ").toLowerCase();
       return `
-      <tr data-date="${t.date}" data-search="${searchText.replace(/"/g, "&quot;")}">
+      <tr data-date="${t.date}" data-amount="${t.amount}" data-search="${searchText.replace(/"/g, "&quot;")}">
         <td>${isoToDisplay(t.date)}</td>
         <td class="num" style="color:${t.amount >= 0 ? "var(--positive)" : "var(--negative)"}">${t.amount >= 0 ? "+" : ""}${fmtEur(t.amount)}</td>
         <td>${typeLabel[t.type] || t.type}</td>
@@ -1461,20 +1477,41 @@
             <div class="field"><label>Notiz (optional)</label><input type="text" id="txnNote" placeholder="z.B. Wocheneinkauf"></div>
             <button class="btn primary" id="addTxnBtn">+ Buchung hinzufügen</button>
           </div>
+          <div class="month-nav">
+            <button class="btn" id="txnPrev" type="button" aria-label="Vorheriger Zeitraum">◀</button>
+            <select id="txnMonthSel" aria-label="Monat">
+              <option value="all">Ganzes Jahr</option>
+              ${MONTH_NAMES.map((n, i) => `<option value="${String(i + 1).padStart(2, "0")}">${n}</option>`).join("")}
+            </select>
+            <select id="txnYearSel" aria-label="Jahr">
+              <option value="all">Alle Jahre</option>
+              ${txnYears.map((y) => `<option value="${y}">${y}</option>`).join("")}
+            </select>
+            <button class="btn" id="txnNext" type="button" aria-label="Nächster Zeitraum">▶</button>
+          </div>
+          <div class="month-summary" id="txnSummary"></div>
           <div class="txn-filter-bar">
             <input type="text" id="txnSearch" placeholder="🔍 Suche (Kategorie, Notiz, Betrag) …" value="${txnFilterState.query.replace(/"/g, "&quot;")}">
-            <div class="txn-filter-dates">
-              <input type="date" id="txnFilterFrom" value="${txnFilterState.from}" title="Von">
-              <span>–</span>
-              <input type="date" id="txnFilterTo" value="${txnFilterState.to}" title="Bis">
-            </div>
-            <button class="btn" id="txnFilterReset">Zurücksetzen</button>
-            <span id="txnFilterCount" class="sub-h2"></span>
+            <button class="btn" id="txnFilterReset" type="button">Aktueller Monat</button>
           </div>
           ${txns.length ? `<div class="table-wrap"><table id="txnTable">
             <thead><tr><th>Datum</th><th class="num">Betrag</th><th>Art</th><th>Kategorie</th><th>Notiz</th><th></th></tr></thead>
             <tbody>${txnRows}</tbody>
-          </table></div>` : `<div class="empty" style="padding:16px">Noch keine Buchungen.</div>`}
+          </table></div><div class="empty" id="txnEmpty" style="display:none;padding:16px">Keine Buchungen in diesem Zeitraum.</div>` : `<div class="empty" style="padding:16px">Noch keine Buchungen.</div>`}
+        </div>
+
+        <div class="card">
+          <details class="fold">
+            <summary>⚙️ Startsaldo festlegen</summary>
+            <div class="fold-body">
+              <p class="lead">Kontostand zu einem Startdatum. Alle Buchungen danach werden darauf aufgerechnet. Wird nur lokal in deinem Browser gespeichert.</p>
+              <div class="calc-grid">
+                <div class="field"><label>Startdatum</label><input type="date" id="accStartDate" value="${acc.startDate}"></div>
+                <div class="field"><label>Startsaldo (€)</label><input type="number" step="0.01" id="accStartBalance" value="${acc.startBalance}" inputmode="decimal"></div>
+              </div>
+              <button class="btn primary block" id="accStartSaveBtn" type="button">Startsaldo speichern</button>
+            </div>
+          </details>
         </div>
 
       </div>
@@ -1620,6 +1657,8 @@
         } else if (type === "invest") {
           processTransfer(accountId, amount, date, note, null, targetDepotSelect.value, targetIsinSelect.value || null);
         }
+        // Ansicht auf den Monat der neuen Buchung stellen, damit sie sofort sichtbar ist
+        txnFilterState.year = date.slice(0, 4); txnFilterState.month = date.slice(5, 7);
         renderDashboard();
       });
     }
@@ -1631,39 +1670,102 @@
       });
     });
 
-    // ---- Buchungen filtern/durchsuchen (live, ohne Re-Render damit der Fokus im Suchfeld bleibt) ----
+    // ---- Buchungen: Monats-/Jahresansicht + Suche (live, ohne Re-Render damit der Fokus im Suchfeld bleibt) ----
+    const txnMonthSel = document.getElementById("txnMonthSel");
+    const txnYearSel = document.getElementById("txnYearSel");
+    const txnSearchEl = document.getElementById("txnSearch");
+    const txnFilterResetEl = document.getElementById("txnFilterReset");
+    function periodPrefix() {
+      const st = txnFilterState;
+      if (st.year === "all") return "";
+      return st.month === "all" ? st.year : st.year + "-" + st.month;
+    }
+    function periodLabel() {
+      const st = txnFilterState;
+      if (st.year === "all") return "Alle Buchungen";
+      return st.month === "all" ? "Jahr " + st.year : MONTH_NAMES[parseInt(st.month, 10) - 1] + " " + st.year;
+    }
+    function syncTxnControls() {
+      if (!txnYearSel) return;
+      const years = new Set(Array.from(txnYearSel.options).map((o) => o.value).filter((v) => v !== "all"));
+      if (txnFilterState.year !== "all") years.add(txnFilterState.year);
+      txnYearSel.innerHTML = '<option value="all">Alle Jahre</option>' + Array.from(years).sort().reverse().map((y) => '<option value="' + y + '">' + y + "</option>").join("");
+      txnYearSel.value = txnFilterState.year;
+      txnMonthSel.value = txnFilterState.year === "all" ? "all" : txnFilterState.month;
+      txnMonthSel.disabled = txnFilterState.year === "all";
+    }
     function applyTxnFilter() {
       const table = document.getElementById("txnTable");
-      if (!table) return;
       const query = txnFilterState.query.toLowerCase().trim();
-      const from = txnFilterState.from;
-      const to = txnFilterState.to;
-      let visible = 0, total = 0;
-      table.querySelectorAll("tbody tr").forEach((row) => {
-        total++;
-        const date = row.getAttribute("data-date") || "";
-        const search = row.getAttribute("data-search") || "";
-        const match = (!query || search.includes(query)) && (!from || date >= from) && (!to || date <= to);
-        row.style.display = match ? "" : "none";
-        if (match) visible++;
-      });
-      const countEl = document.getElementById("txnFilterCount");
-      if (countEl) countEl.textContent = (query || from || to) ? `${visible} von ${total} Buchungen` : `${total} Buchung(en)`;
+      const prefix = periodPrefix();
+      let visible = 0, inSum = 0, outSum = 0;
+      if (table) {
+        table.querySelectorAll("tbody tr").forEach((row) => {
+          const date = row.getAttribute("data-date") || "";
+          const search = row.getAttribute("data-search") || "";
+          const match = (!prefix || date.startsWith(prefix)) && (!query || search.includes(query));
+          row.style.display = match ? "" : "none";
+          if (match) {
+            visible++;
+            const amt = parseFloat(row.getAttribute("data-amount")) || 0;
+            if (amt >= 0) inSum += amt; else outSum += -amt;
+          }
+        });
+      }
+      const emptyEl = document.getElementById("txnEmpty");
+      if (emptyEl) emptyEl.style.display = table && visible === 0 ? "block" : "none";
+      const sumEl = document.getElementById("txnSummary");
+      if (sumEl) {
+        sumEl.innerHTML = "<b>" + periodLabel() + "</b> · " + visible + " Buchung(en)"
+          + '<div class="month-sums"><span>Eingänge <b class="pos">+' + fmtEur(inSum) + "</b></span>"
+          + '<span>Abgänge <b class="neg">−' + fmtEur(outSum) + "</b></span>"
+          + "<span>Saldo <b>" + fmtEur(inSum - outSum) + "</b></span></div>";
+      }
     }
-    const txnSearchEl = document.getElementById("txnSearch");
-    const txnFilterFromEl = document.getElementById("txnFilterFrom");
-    const txnFilterToEl = document.getElementById("txnFilterTo");
-    const txnFilterResetEl = document.getElementById("txnFilterReset");
-    if (txnSearchEl) {
-      txnSearchEl.addEventListener("input", () => { txnFilterState.query = txnSearchEl.value; applyTxnFilter(); });
-      txnFilterFromEl.addEventListener("change", () => { txnFilterState.from = txnFilterFromEl.value; applyTxnFilter(); });
-      txnFilterToEl.addEventListener("change", () => { txnFilterState.to = txnFilterToEl.value; applyTxnFilter(); });
-      txnFilterResetEl.addEventListener("click", () => {
-        txnFilterState = { query: "", from: "", to: "" };
-        txnSearchEl.value = ""; txnFilterFromEl.value = ""; txnFilterToEl.value = "";
-        applyTxnFilter();
+    function shiftPeriod(delta) {
+      const st = txnFilterState;
+      if (st.year === "all") return;
+      let y = parseInt(st.year, 10);
+      if (st.month === "all") y += delta;
+      else {
+        let m = parseInt(st.month, 10) + delta;
+        if (m < 1) { m = 12; y--; } else if (m > 12) { m = 1; y++; }
+        st.month = String(m).padStart(2, "0");
+      }
+      st.year = String(y);
+      syncTxnControls(); applyTxnFilter();
+    }
+    if (txnMonthSel && txnYearSel && txnSearchEl) {
+      txnMonthSel.addEventListener("change", () => { txnFilterState.month = txnMonthSel.value; applyTxnFilter(); });
+      txnYearSel.addEventListener("change", () => {
+        txnFilterState.year = txnYearSel.value;
+        syncTxnControls(); applyTxnFilter();
       });
+      document.getElementById("txnPrev").addEventListener("click", () => shiftPeriod(-1));
+      document.getElementById("txnNext").addEventListener("click", () => shiftPeriod(1));
+      txnSearchEl.addEventListener("input", () => { txnFilterState.query = txnSearchEl.value; applyTxnFilter(); });
+      txnFilterResetEl.addEventListener("click", () => {
+        const now = todayIsoLocal();
+        txnFilterState = { query: "", year: now.slice(0, 4), month: now.slice(5, 7) };
+        txnSearchEl.value = "";
+        syncTxnControls(); applyTxnFilter();
+      });
+      syncTxnControls();
       applyTxnFilter(); // aktiven Filter nach Re-Render (z.B. nach Loeschen) wieder anwenden
+    }
+
+    const accStartSaveBtn = document.getElementById("accStartSaveBtn");
+    if (accStartSaveBtn) {
+      accStartSaveBtn.addEventListener("click", () => {
+        const d = document.getElementById("accStartDate").value;
+        const v = parseFloat(String(document.getElementById("accStartBalance").value).replace(",", "."));
+        if (!d || !isFinite(v)) { logStatus("Bitte Startdatum und Startsaldo angeben.", "warn"); return; }
+        ACCOUNTS[accountId].startDate = d;
+        ACCOUNTS[accountId].startBalance = v;
+        storage.set("accstart:" + accountId, JSON.stringify({ startBalance: v, startDate: d }));
+        logStatus("✓ Startsaldo gespeichert.", "success");
+        renderDashboard();
+      });
     }
 
     const addRuleBtn = document.getElementById("addRuleBtn");
@@ -3012,13 +3114,60 @@
   });
 
   // ============================================================
+  // Alle Daten zuruecksetzen (mit Bestaetigungsfenster)
+  // ============================================================
+  function seedAll() {
+    seedIfEmpty("ing", SEED_DATA);
+    seedDepositsAndPricesIfEmpty("ing", DEPOSITS_SEED, CURRENT_PRICES_SEED);
+    seedIfEmpty("tr", TR_SEED_DATA);
+    seedDepositsAndPricesIfEmpty("tr", TR_DEPOSITS_SEED, TR_CURRENT_PRICES_SEED);
+  }
+  // Loescht nur die Schluessel dieser App (nicht den ganzen localStorage - auf GitHub Pages
+  // teilen sich alle Projekte desselben Kontos den Speicher). Die Darstellung (Theme) bleibt.
+  function resetAllData() {
+    const prefixes = ["ing:", "tr:", "acc_", "pricehist:", "accstart:", "ui:", "snapshot:"];
+    const exact = ["pricesymbols", "deposits", "currentPrices"];
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    keys.filter((k) => prefixes.some((p) => k.indexOf(p) === 0) || exact.indexOf(k) >= 0).forEach((k) => localStorage.removeItem(k));
+    for (const id of Object.keys(ACCOUNTS)) Object.assign(ACCOUNTS[id], ACCOUNT_DEFAULTS[id]);
+    collapsedCards = {};
+    seedAll();
+    currentDepot = "combined";
+    activeTab = "overview"; chartTab = "verlauf"; accChartTab = "balance";
+    txnFilterState = { query: "", year: todayIsoLocal().slice(0, 4), month: todayIsoLocal().slice(5, 7) };
+    depotSelectEl.value = currentDepot;
+    updateNavPanelActive();
+    document.body.scrollTop = 0;
+    renderDashboard();
+  }
+  const resetModal = document.getElementById("resetModal");
+  const resetCheck = document.getElementById("resetConfirmCheck");
+  const resetConfirmBtn = document.getElementById("resetConfirmBtn");
+  function openResetModal() {
+    closeNavPanel();
+    resetCheck.checked = false;
+    resetConfirmBtn.disabled = true;
+    resetModal.classList.add("open");
+  }
+  function closeResetModal() { resetModal.classList.remove("open"); }
+  document.getElementById("resetBtnHeader").addEventListener("click", openResetModal);
+  document.getElementById("resetCancelBtn").addEventListener("click", closeResetModal);
+  document.getElementById("resetBackupBtn").addEventListener("click", () => { closeResetModal(); runBackupExport(); });
+  resetModal.addEventListener("click", (e) => { if (e.target === resetModal) closeResetModal(); });
+  resetCheck.addEventListener("change", () => { resetConfirmBtn.disabled = !resetCheck.checked; });
+  resetConfirmBtn.addEventListener("click", () => {
+    if (!resetCheck.checked) return;
+    closeResetModal();
+    resetAllData();
+    logStatus("✓ Alle gespeicherten Daten wurden gelöscht. Die App startet wieder mit den Beispieldaten.", "success");
+  });
+
+  // ============================================================
   // Init
   // ============================================================
   dashboardEl.innerHTML = `<div class="card"><div class="empty">Lädt gespeicherte Daten …</div></div>`;
   migrateLegacyDataToIng();
-  seedIfEmpty("ing", SEED_DATA);
-  seedDepositsAndPricesIfEmpty("ing", DEPOSITS_SEED, CURRENT_PRICES_SEED);
-  seedIfEmpty("tr", TR_SEED_DATA);
-  seedDepositsAndPricesIfEmpty("tr", TR_DEPOSITS_SEED, TR_CURRENT_PRICES_SEED);
+  seedAll();
   renderDashboard();
 })();
