@@ -1861,6 +1861,11 @@
     return { currency: (r.meta && r.meta.currency) || null, dates, closes: dates.map((d) => map.get(d)) };
   }
 
+  // Nur Positionen, die aktuell noch im Depot liegen (verkaufte ETFs ausgeblendet)
+  function collectActiveEtfs(view) {
+    const pos = (view.latest && view.latest.positions) || [];
+    return pos.filter((p) => p.Stueck > 0.0001).map((p) => ({ isin: p.ISIN, name: p.Bezeichnung }));
+  }
   function collectEtfs(view) {
     const map = new Map();
     for (const s of view.realSnapshots) for (const p of s.positions) map.set(p.ISIN, p.Bezeichnung);
@@ -1963,14 +1968,16 @@
   // ============================================================
   function renderKurseTabHtml(depotKey, view) {
     const etfs = collectEtfs(view);
+    const active = collectActiveEtfs(view);
+    const activeSet = new Set(active.map((e) => e.isin));
     const symbols = loadSymbols();
     const today = todayIsoLocal();
-    const etfOpts = etfs.map((e) => '<option value="' + e.isin + '">' + escHtml(e.name) + "</option>").join("");
-    const kuRows = etfs.map((e) =>
+    const etfOpts = etfs.map((e) => '<option value="' + e.isin + '">' + escHtml(e.name) + (activeSet.has(e.isin) ? "" : " (nicht mehr im Depot)") + "</option>").join("");
+    const kuRows = active.map((e) =>
       '<div class="ku-row"><div class="ku-name">' + escHtml(e.name) + '<span class="ku-isin">' + e.isin + "</span></div>"
       + '<input type="number" inputmode="decimal" step="0.0001" min="0" class="ku-input" data-isin="' + e.isin + '" placeholder="Kurs in €" aria-label="Kurs ' + escHtml(e.name) + '">'
       + '<div class="ku-hint" data-hint="' + e.isin + '"></div></div>').join("");
-    const pxRows = etfs.map((e) => {
+    const pxRows = active.map((e) => {
       const h = loadPriceHistory(e.isin);
       const status = h && h.dates && h.dates.length
         ? h.dates.length + " Kurse bis " + isoToDisplay(h.dates[h.dates.length - 1]) + (h.source ? " (" + h.source + ")" : "")
@@ -1984,9 +1991,9 @@
     return `
       <div class="card">
         <h2>💶 Kurse eintragen</h2>
-        <p class="lead">Wähle ein Datum und trage den Kurs pro Anteil ein (in €). Leere Felder bleiben unverändert.</p>
+        <p class="lead">Wähle ein Datum und trage den Kurs pro Anteil ein (in €). Leere Felder bleiben unverändert. Angezeigt werden nur Positionen, die aktuell im Depot liegen.</p>
         <div class="calc-grid one"><div class="field"><label>Datum</label><input type="date" id="kuDate" value="${today}" max="${today}"></div></div>
-        <div class="ku-list">${kuRows || '<div class="empty">Noch keine ETFs vorhanden.</div>'}</div>
+        <div class="ku-list">${kuRows || '<div class="empty">Keine aktiven Positionen im Depot.</div>'}</div>
         <div class="calc-result" id="kuPreview" style="margin-top:12px"></div>
         <label class="check"><input type="checkbox" id="kuSnap"><span>Auch als Stichtag im Depotverlauf speichern <small>(sinnvoll für vergangene Daten)</small></span></label>
         <button class="btn primary block" id="kuSaveBtn" type="button">💾 Kurse speichern &amp; Depotwert aktualisieren</button>
@@ -2155,7 +2162,8 @@
         if (v) map[inp.getAttribute("data-isin")] = v; else delete map[inp.getAttribute("data-isin")];
       });
       saveSymbols(map);
-      const targets = etfs.filter((e) => map[e.isin]);
+      const activeIsins = new Set(collectActiveEtfs(view).map((e) => e.isin));
+      const targets = etfs.filter((e) => map[e.isin] && activeIsins.has(e.isin));
       if (!targets.length) { logStatus("Bitte zuerst bei mindestens einem ETF ein Yahoo-Symbol eintragen (z. B. EUNL.DE).", "warn"); return; }
       if (!$("pxConsent").checked) { logStatus("Bitte zuerst das Häkchen zur Datenübermittlung (nur Kurs-Symbole) setzen.", "warn"); return; }
       const btn = $("pxFetchBtn");
@@ -2536,7 +2544,7 @@
             ${rangeSelectorHtml()}
           </div>
           <div ${subpaneAttrs("chart", "zeit", chartTab)}><div id="areaChart"></div></div>
-          <div ${subpaneAttrs("chart", "aktuell", chartTab)}><div id="donutChart"></div></div>
+          <div ${subpaneAttrs("chart", "aktuell", chartTab)}><div id="donutChart"></div><div id="donutLegend" class="legend-list"></div></div>
           <div ${subpaneAttrs("chart", "regionen", chartTab)}>
             <div id="regionChart"></div>
             <div class="small-hint">Geschätzt aus den MSCI-Index-Factsheets (Stand 30.06.2026), nicht aus Live-Fondsholdings.</div>
@@ -2712,6 +2720,15 @@
       annotations: [{ text: `<b>${fmtEur(totalNow)}</b><br><span style="font-size:${mob ? 10 : 11}px;color:${pc.font}">Stand ${isoToDisplay(latest.date)}</span>`, x: 0.5, y: 0.5, font: { size: mob ? 13 : 15, color: pc.font }, showarrow: false }],
       font: { family: "Inter, sans-serif", size: mob ? 10 : 12, color: pc.font }, paper_bgcolor: "rgba(0,0,0,0)",
     }, { displaylogo: false, responsive: true });
+
+    // Legende mit Name, Wert und Anteil (auf dem Handy gibt es kein Hover)
+    const donutLegendEl = document.getElementById("donutLegend");
+    if (donutLegendEl) {
+      donutLegendEl.innerHTML = latestSorted.map((r) =>
+        '<div class="legend-row"><span class="dot" style="background:' + colorByIsin[r.ISIN] + '"></span>'
+        + '<span class="legend-name">' + escHtml(r.Bezeichnung) + '</span>'
+        + '<span class="legend-val">' + fmtEur(r.Kurswert) + '<small>' + (totalNow ? (r.Kurswert / totalNow * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "0") + ' %</small></span></div>').join("");
+    }
 
     // ---- Plotly: Regionen- & Branchengewichtung ----
     const regionColors = pc.palette.slice(0, 6);
