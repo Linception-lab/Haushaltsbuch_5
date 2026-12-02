@@ -219,13 +219,14 @@
 
   // ============================================================
   // Konten (Haushaltsbuch) - Girokonten/Tagesgeld, getrennt von den Wertpapierdepots.
-  // Die Startsalden unten sind nur Beispielwerte. Eigene Werte stellst du in der App ein
+  // Startsalden beginnen bei 0. Eigene Werte stellst du in der App ein
   // (Konto > Buchungen > "Startsaldo festlegen"); sie werden nur lokal im Browser gespeichert.
   // ============================================================
+  const DEFAULT_START_DATE = new Date().getFullYear() + "-01-01";
   const ACCOUNTS = {
-    acc_ing_giro: { label: "ING DiBa Girokonto", icon: "💳", startBalance: 1200, startDate: "2026-01-01" },
-    acc_ing_extra: { label: "ING DiBa Extra-Konto", icon: "💰", startBalance: 0, startDate: "2026-01-01" },
-    acc_tr_giro: { label: "Trade Republic Girokonto", icon: "📱", startBalance: 500, startDate: "2026-01-01" },
+    acc_ing_giro: { label: "ING DiBa Girokonto", icon: "💳", startBalance: 0, startDate: DEFAULT_START_DATE },
+    acc_ing_extra: { label: "ING DiBa Extra-Konto", icon: "💰", startBalance: 0, startDate: DEFAULT_START_DATE },
+    acc_tr_giro: { label: "Trade Republic Girokonto", icon: "📱", startBalance: 0, startDate: DEFAULT_START_DATE },
   };
   const ACCOUNT_DEFAULTS = JSON.parse(JSON.stringify(ACCOUNTS));
   function applyStoredAccountStarts() {
@@ -293,6 +294,45 @@
     saveAccountTransactions(accountId, list);
   }
 
+  // Loescht eine Buchung samt ihrer Gegenseite: bei Umbuchungen auch die Gegenbuchung im
+  // anderen Konto, bei Depot-Einzahlungen auch die zugehoerige Einzahlung im Depot.
+  function deleteAccountTransactionCascade(accountId, id) {
+    const txns = loadAccountTransactions(accountId);
+    const t = txns.find((x) => x.id === id);
+    if (!t) return;
+    saveAccountTransactions(accountId, txns.filter((x) => x.id !== id));
+    if (t.type === "transfer_out" || t.type === "transfer_in") {
+      const otherId = t.link && t.link.accountId;
+      if (otherId && ACCOUNTS[otherId] && otherId !== accountId) {
+        const other = loadAccountTransactions(otherId);
+        let match = t.pairId ? other.filter((x) => x.pairId === t.pairId) : [];
+        if (!match.length) {
+          // Altbestand ohne Verknuepfung: gleiche Eckdaten (Datum, gegenlaeufiger Betrag, Verweis auf dieses Konto)
+          const wantType = t.type === "transfer_out" ? "transfer_in" : "transfer_out";
+          const m = other.find((x) => !x.pairId && x.type === wantType && x.date === t.date
+            && Math.abs(x.amount + t.amount) < 0.005 && x.link && x.link.accountId === accountId);
+          if (m) match = [m];
+        }
+        if (match.length) saveAccountTransactions(otherId, other.filter((x) => match.indexOf(x) < 0));
+      }
+    }
+    if (t.type === "invest_out") {
+      for (const depotKey of Object.keys(DEPOTS)) {
+        const deps = loadDeposits(depotKey);
+        const rest = deps.filter((d) => d.id !== "acc-" + t.id);
+        if (rest.length !== deps.length) saveDeposits(depotKey, rest);
+      }
+    }
+  }
+  // Umgekehrt: wird eine aus einem Konto stammende Depot-Einzahlung geloescht, verschwindet auch die Kontobuchung
+  function removeAccountTransactionEverywhere(txnId) {
+    for (const accId of Object.keys(ACCOUNTS)) {
+      const list = loadAccountTransactions(accId);
+      const rest = list.filter((x) => x.id !== txnId);
+      if (rest.length !== list.length) saveAccountTransactions(accId, rest);
+    }
+  }
+
   // Loest eine ISIN zu ihrer Bezeichnung im jeweiligen Depot auf (fuer Notiztexte).
   function resolveDepotIsinName(depotKey, isin) {
     if (!isin) return null;
@@ -324,12 +364,14 @@
       category: targetDepot ? "Depot-Einzahlung" : "Umbuchung",
       note: sourceNote,
       link: targetDepot ? { depot: targetDepot, isin: targetIsin || null } : { accountId: targetAccountId },
+      pairId: txnId,
       recurringId: recurringId || undefined,
     });
     if (targetAccountId) {
       addAccountTransaction(targetAccountId, {
         id: uid(), date, amount: Math.abs(amount), type: "transfer_in", category: "Umbuchung",
         note: note || `Umbuchung von ${ACCOUNTS[sourceAccountId].label}`, link: { accountId: sourceAccountId },
+        pairId: txnId,
         recurringId: recurringId || undefined,
       });
     }
@@ -1665,7 +1707,7 @@
     dashboardEl.querySelectorAll("[data-del-txn]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-del-txn");
-        saveAccountTransactions(accountId, loadAccountTransactions(accountId).filter((t) => t.id !== id));
+        deleteAccountTransactionCascade(accountId, id);
         renderDashboard();
       });
     });
@@ -2457,6 +2499,79 @@
     refresh();
   }
 
+  function loadSampleData() {
+    localStorage.removeItem("meta:noseed");
+    seedAll();
+    renderDashboard();
+  }
+
+  // Leeres Depot: Ersteinrichtung per PDF (ING) oder von Hand, statt einer Sackgasse
+  function renderEmptyDepot(depotKey) {
+    const cfg = DEPOTS[depotKey];
+    headerSub.textContent = cfg.label + " · noch keine Daten";
+    dashboardEl.innerHTML = `
+      <div class="card">
+        <h2>🏁 ${cfg.label}: Depot einrichten</h2>
+        <p class="lead">Hier ist noch nichts gespeichert. Lege den ersten Stand deines Depots an – danach stehen alle Reiter (Charts, Kurse, Steuer, Daten) zur Verfügung.</p>
+        ${cfg.supportsPdfUpload ? `
+        <div class="dropzone" id="dropzone">
+          <div class="icon">📄</div>
+          <div class="main">Depotauszug (PDF) hier ablegen oder klicken</div>
+          <div class="sub">Wird automatisch ausgelesen und gespeichert</div>
+          <input type="file" id="fileInput" accept="application/pdf" multiple>
+        </div>
+        <p class="lead" style="text-align:center">– oder von Hand –</p>` : ""}
+        <div class="calc-grid">
+          <div class="field"><label>Datum des Stands</label><input type="date" id="emptyDate" value="${todayIsoLocal()}" max="${todayIsoLocal()}"></div>
+          <div class="field"><label>Bezeichnung</label><input type="text" id="emptyName" placeholder="z. B. iShares Core MSCI World"></div>
+          <div class="field"><label>ISIN</label><input type="text" id="emptyIsin" placeholder="z. B. IE00B4L5Y983" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label>Stück</label><input type="number" id="emptyStueck" step="0.0001" min="0" inputmode="decimal"></div>
+          <div class="field"><label>Kurs pro Stück (€)</label><input type="number" id="emptyKurs" step="0.0001" min="0" inputmode="decimal"></div>
+        </div>
+        <button class="btn primary block" id="emptyCreateBtn" type="button">Depot anlegen</button>
+        <p class="small-hint">Weitere Positionen, Einzahlungen und Kurse ergänzt du danach im Reiter „Daten“.</p>
+      </div>
+      <div class="card">
+        <button class="btn block" id="emptySampleBtn" type="button" style="margin-top:0">Beispieldaten laden</button>
+      </div>`;
+    document.getElementById("emptyCreateBtn").addEventListener("click", () => {
+      const date = document.getElementById("emptyDate").value;
+      const name = document.getElementById("emptyName").value.trim();
+      const isin = document.getElementById("emptyIsin").value.trim().toUpperCase();
+      const stueck = parseFloat(String(document.getElementById("emptyStueck").value).replace(",", "."));
+      const kurs = parseFloat(String(document.getElementById("emptyKurs").value).replace(",", "."));
+      if (!date || !name || !isin || !(stueck > 0) || !(kurs > 0)) { logStatus("Bitte alle Felder ausfüllen (Stück und Kurs größer 0).", "warn"); return; }
+      saveSnapshot(depotKey, { date, dateDisplay: isoToDisplay(date), positions: [{ Bezeichnung: name, ISIN: isin, WKN: "", Stueck: stueck, Kurswert: stueck * kurs }], source: "Manuell" });
+      logStatus("✓ Depot angelegt.", "success");
+      renderDashboard();
+    });
+    document.getElementById("emptySampleBtn").addEventListener("click", loadSampleData);
+    const dz = document.getElementById("dropzone"), fi = document.getElementById("fileInput");
+    if (dz && fi) {
+      dz.addEventListener("click", () => fi.click());
+      fi.addEventListener("change", (e) => { handleFiles(e.target.files); fi.value = ""; });
+    }
+  }
+  function renderEmptyCombined() {
+    headerSub.textContent = "Noch keine Depotdaten";
+    dashboardEl.innerHTML = `
+      <div class="card">
+        <h2>🏁 Noch keine Depotdaten</h2>
+        <p class="lead">Richte zuerst ein Depot ein. Die Gesamtübersicht erscheint, sobald Daten vorhanden sind.</p>
+        <button class="btn primary block" data-goto="ing" type="button">🏦 ING DiBa Depot einrichten</button>
+        <button class="btn block" data-goto="tr" type="button">📱 Trade Republic Depot einrichten</button>
+      </div>
+      <div class="card">
+        <button class="btn block" id="emptySampleBtn" type="button" style="margin-top:0">Beispieldaten laden</button>
+      </div>`;
+    dashboardEl.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => {
+      const sel = document.getElementById("depotSelect");
+      sel.value = b.getAttribute("data-goto");
+      sel.dispatchEvent(new Event("change"));
+    }));
+    document.getElementById("emptySampleBtn").addEventListener("click", loadSampleData);
+  }
+
   function renderDashboard() {
     for (const k of Object.keys(pendingCharts)) delete pendingCharts[k];
     const validTabs = isAccountId(currentDepot) ? ["overview", "txns", "rules"]
@@ -2471,8 +2586,7 @@
     const { snapshotsObj, isoDates, deposits, realSnapshots, currentPrices, todaySnap, snapshots, latest, first, latestReal, cfg, manualPositions } = view;
 
     if (!latest) {
-      headerSub.textContent = "Läuft komplett lokal in deinem Browser – keine Cloud, kein Account nötig.";
-      dashboardEl.innerHTML = `<div class="card"><div class="empty">Noch keine Daten für ${cfg.label} vorhanden.${cfg.supportsPdfUpload ? " Lade im Reiter \"Einzahlungen & Rohdaten\" deine erste PDF hoch." : ""}</div></div>`;
+      if (currentDepot === "combined") renderEmptyCombined(); else renderEmptyDepot(currentDepot);
       return;
     }
 
@@ -2671,9 +2785,8 @@
           <input type="file" id="fileInput" accept="application/pdf" multiple>
         </div>` : `
         <div class="card">
-          <div class="note">Für ${cfg.label} gibt es keinen PDF-Upload – die Daten wurden einmalig aus deinem
-          Transaktionsexport importiert. Neuere Transaktionen kannst du mir als aktualisierten Export schicken,
-          oder Einzahlungen/Kurse unten manuell ergänzen.</div>
+          <div class="note">Für ${cfg.label} gibt es keinen PDF-Import. Trage Einzahlungen, Positionen und Kurse unten
+          bzw. im Reiter „Kurse“ von Hand ein.</div>
         </div>`}
 
         <div class="card">
@@ -2913,6 +3026,7 @@
         const id = btn.getAttribute("data-del-dep");
         const remaining = loadDeposits(currentDepot).filter((d) => d.id !== id);
         saveDeposits(currentDepot, remaining);
+        if (id.indexOf("acc-") === 0) removeAccountTransactionEverywhere(id.slice(4));
         renderDashboard();
       });
     });
@@ -3117,6 +3231,7 @@
   // Alle Daten zuruecksetzen (mit Bestaetigungsfenster)
   // ============================================================
   function seedAll() {
+    if (localStorage.getItem("meta:noseed") === "1") return; // nach "Alle Daten löschen": leer bleiben
     seedIfEmpty("ing", SEED_DATA);
     seedDepositsAndPricesIfEmpty("ing", DEPOSITS_SEED, CURRENT_PRICES_SEED);
     seedIfEmpty("tr", TR_SEED_DATA);
@@ -3132,7 +3247,7 @@
     keys.filter((k) => prefixes.some((p) => k.indexOf(p) === 0) || exact.indexOf(k) >= 0).forEach((k) => localStorage.removeItem(k));
     for (const id of Object.keys(ACCOUNTS)) Object.assign(ACCOUNTS[id], ACCOUNT_DEFAULTS[id]);
     collapsedCards = {};
-    seedAll();
+    localStorage.setItem("meta:noseed", "1"); // Beispieldaten NICHT neu anlegen: App bleibt komplett leer
     currentDepot = "combined";
     activeTab = "overview"; chartTab = "verlauf"; accChartTab = "balance";
     txnFilterState = { query: "", year: todayIsoLocal().slice(0, 4), month: todayIsoLocal().slice(5, 7) };
@@ -3160,7 +3275,7 @@
     if (!resetCheck.checked) return;
     closeResetModal();
     resetAllData();
-    logStatus("✓ Alle gespeicherten Daten wurden gelöscht. Die App startet wieder mit den Beispieldaten.", "success");
+    logStatus("✓ Alle gespeicherten Daten wurden gelöscht (auch die Beispieldaten). Die App ist jetzt leer.", "success");
   });
 
   // ============================================================
