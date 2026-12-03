@@ -21,9 +21,6 @@
     <div class="theme-switcher" id="themeSwitcher" role="group" aria-label="Darstellung wählen">
       <button data-theme-value="light" title="Helles Design">☀️</button>
       <button data-theme-value="dark" title="Dunkles Design">🌙</button>
-      <button data-theme-value="high-contrast" title="Hochkontrast">◐</button>
-      <button data-theme-value="blaulicht" title="Blaulichtfilter">🌇</button>
-      <button data-theme-value="legasthenie" title="Legasthenie-freundliche Schrift">📖</button>
     </div>
 
     <div class="nav-bar">
@@ -77,11 +74,18 @@
 
   <div id="dashboard"></div>
 
+  <div class="sheet-overlay" id="posSheet" role="dialog" aria-modal="true" aria-labelledby="posTitle">
+    <div class="sheet">
+      <button class="sheet-close" id="posClose" type="button" aria-label="Schließen">✕</button>
+      <div id="posContent"></div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
     <div class="modal">
       <h3 id="resetTitle">⚠️ Alle Daten löschen?</h3>
       <p>Gelöscht wird alles, was in diesem Browser gespeichert ist: Depots (Stichtage, Einzahlungen, Kurse, manuelle Positionen),
-      Konten (Buchungen, Daueraufträge, Startsalden), Kursverläufe und Symbole – <b>auch die Beispieldaten</b>. Danach ist die App komplett leer.
+      Konten (Buchungen, Daueraufträge, Startsalden), Kursverläufe, Symbole und Zuordnungen. Danach ist die App komplett leer.
       <b>Das lässt sich nicht rückgängig machen.</b></p>
       <button class="btn block" id="resetBackupBtn" type="button">⬇ Zuerst ein Backup exportieren</button>
       <label class="check"><input type="checkbox" id="resetConfirmCheck"><span>Ja, ich möchte wirklich alle Daten löschen.</span></label>

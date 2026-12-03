@@ -1,8 +1,8 @@
 (function () {
   // Urspruengliche Seiten-Quelle sichern, BEVOR irgendetwas gerendert wird (fuer den Download-Button)
 
-  // ---- Theme (Hell / Dunkel / Hochkontrast / Blaulichtfilter / Legasthenie-Schrift) ----
-  const VALID_THEMES = ["light", "dark", "high-contrast", "blaulicht", "legasthenie"];
+  // ---- Theme (Hell / Dunkel) ----
+  const VALID_THEMES = ["light", "dark"];
   function getTheme() {
     const saved = localStorage.getItem("theme");
     return VALID_THEMES.includes(saved) ? saved : "light";
@@ -22,6 +22,7 @@
   let chartRange = "max"; // "1d" | "1w" | "1m" | "6m" | "1y" | "3y" | "max" | "custom"
   let customRangeFrom = null;
   let customRangeTo = null;
+  let depFilterState = { year: todayIsoLocal().slice(0, 4), month: todayIsoLocal().slice(5, 7) };
   let txnFilterState = { query: "", year: todayIsoLocal().slice(0, 4), month: todayIsoLocal().slice(5, 7) };
 
   // Berechnet [von, bis] (ISO-Datumsstrings) fuer die Plotly xaxis.range je nach gewaehltem Zeitraum.
@@ -60,36 +61,60 @@
 
 
 
-  const SEED_DATA = {"2024-06-30": {"date": "2024-06-30", "dateDisplay": "30.06.2024", "positions": [{"Bezeichnung": "Muster Welt ETF", "ISIN": "DE000MUSTR01", "WKN": "MUSTR0", "Stueck": 420.0, "Kurswert": 3200.0}, {"Bezeichnung": "Muster Schwellenlaender ETF", "ISIN": "DE000MUSTR02", "WKN": "MUSTR1", "Stueck": 180.0, "Kurswert": 1100.0}], "source": "Demo-Daten"}, "2024-12-31": {"date": "2024-12-31", "dateDisplay": "31.12.2024", "positions": [{"Bezeichnung": "Muster Welt ETF", "ISIN": "DE000MUSTR01", "WKN": "MUSTR0", "Stueck": 440.0, "Kurswert": 3550.0}, {"Bezeichnung": "Muster Schwellenlaender ETF", "ISIN": "DE000MUSTR02", "WKN": "MUSTR1", "Stueck": 190.0, "Kurswert": 1180.0}], "source": "Demo-Daten"}, "2025-06-30": {"date": "2025-06-30", "dateDisplay": "30.06.2025", "positions": [{"Bezeichnung": "Muster Welt ETF", "ISIN": "DE000MUSTR01", "WKN": "MUSTR0", "Stueck": 460.0, "Kurswert": 3900.0}, {"Bezeichnung": "Muster Schwellenlaender ETF", "ISIN": "DE000MUSTR02", "WKN": "MUSTR1", "Stueck": 200.0, "Kurswert": 1260.0}], "source": "Demo-Daten"}, "2025-12-31": {"date": "2025-12-31", "dateDisplay": "31.12.2025", "positions": [{"Bezeichnung": "Muster Welt ETF", "ISIN": "DE000MUSTR01", "WKN": "MUSTR0", "Stueck": 480.0, "Kurswert": 4300.0}, {"Bezeichnung": "Muster Schwellenlaender ETF", "ISIN": "DE000MUSTR02", "WKN": "MUSTR1", "Stueck": 210.0, "Kurswert": 1340.0}], "source": "Demo-Daten"}, "2026-06-30": {"date": "2026-06-30", "dateDisplay": "30.06.2026", "positions": [{"Bezeichnung": "Muster Welt ETF", "ISIN": "DE000MUSTR01", "WKN": "MUSTR0", "Stueck": 500.0, "Kurswert": 4700.0}, {"Bezeichnung": "Muster Schwellenlaender ETF", "ISIN": "DE000MUSTR02", "WKN": "MUSTR1", "Stueck": 220.0, "Kurswert": 1420.0}], "source": "Demo-Daten"}};
-  const DEPOSITS_SEED = [{"date": "2025-01-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-01-01"}, {"date": "2025-02-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-02-01"}, {"date": "2025-03-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-03-01"}, {"date": "2025-04-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-04-01"}, {"date": "2025-05-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-05-01"}, {"date": "2025-06-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-06-01"}, {"date": "2025-07-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-07-01"}, {"date": "2025-08-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-08-01"}, {"date": "2025-09-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-09-01"}, {"date": "2025-10-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-10-01"}, {"date": "2025-11-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-11-01"}, {"date": "2025-12-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2025-12-01"}, {"date": "2026-01-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2026-01-01"}, {"date": "2026-02-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2026-02-01"}, {"date": "2026-03-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2026-03-01"}, {"date": "2026-04-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2026-04-01"}, {"date": "2026-05-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2026-05-01"}, {"date": "2026-06-01", "amount": 250.0, "note": "ETF Sparplan (Demo)", "id": "seed-2026-06-01"}];
-  const CURRENT_PRICES_SEED = {"DE000MUSTR01": 9.8, "DE000MUSTR02": 6.4};
 
   // ============================================================
-  // Regionen-/Branchengewichtung der zugrundeliegenden Indizes/Positionen.
-  // Die MSCI-Referenzwerte sind oeffentliche Factsheet-Daten (MSCI World Index,
-  // MSCI Emerging Markets IMI) und hier den fiktiven Demo-ISINs zugeordnet.
+  // Regionen-/Branchengewichtung. Referenzwerte: oeffentliche MSCI-Factsheets
+  // (MSCI World Index, MSCI Emerging Markets IMI). Welche Position welcher Vorlage
+  // entspricht, legst du in der App fest (Reiter "Daten") - nur lokal gespeichert.
   // ============================================================
   const MSCI_WORLD_REGIONS = { "Nordamerika": 75.8, "Europa": 15.7, "Japan": 5.7, "Asien-Pazifik (ex Japan)": 2.5, "Sonstige": 0.3 };
   const MSCI_WORLD_SECTORS = { "Technologie": 30.3, "Finanzen": 15.9, "Industrie": 11.6, "Gesundheitswesen": 9.1, "Zyklische Konsumgüter": 8.9, "Kommunikation": 8.1, "Basiskonsumgüter": 5.0, "Energie": 3.6, "Grundstoffe": 3.3, "Versorger": 2.6, "Immobilien": 1.7 };
   const MSCI_EM_REGIONS = { "Asien (Schwellenländer)": 80, "EMEA (Schwellenländer)": 13, "Lateinamerika": 7 };
   const MSCI_EM_SECTORS = { "Technologie": 37, "Finanzen": 20, "Zyklische Konsumgüter": 10, "Kommunikation": 8, "Industrie": 6, "Grundstoffe": 5, "Energie": 5, "Basiskonsumgüter": 4, "Gesundheitswesen": 3, "Versorger": 1.5, "Immobilien": 0.5 };
-  const REGION_WEIGHTS_BY_ISIN = {
-    "DE000MUSTR01": MSCI_WORLD_REGIONS,   // Muster Welt ETF
-    "DE000MUSTR02": MSCI_EM_REGIONS,      // Muster Schwellenlaender ETF
-    "DE000MUSTR03": { "Europa": 100 },    // Muster Wachstum AG (Einzelaktie, Demo)
-    "US00MUSTR04": { "Nordamerika": 100 }, // Muster Innovation Inc (Einzelaktie, Demo)
-  };
-  const SECTOR_WEIGHTS_BY_ISIN = {
-    "DE000MUSTR01": MSCI_WORLD_SECTORS,
-    "DE000MUSTR02": MSCI_EM_SECTORS,
-    "DE000MUSTR03": { "Industrie": 100 },
-    "US00MUSTR04": { "Technologie": 100 },
-  };
-
-  const TR_SEED_DATA = {"2025-03-31": {"date": "2025-03-31", "dateDisplay": "31.03.2025", "positions": [{"Bezeichnung": "Muster Wachstum AG", "ISIN": "DE000MUSTR03", "WKN": "", "Stueck": 12.0, "Kurswert": 480.0}, {"Bezeichnung": "Muster Innovation Inc", "ISIN": "US00MUSTR04", "WKN": "", "Stueck": 3.0, "Kurswert": 210.0}], "source": "Demo-Daten"}, "2025-09-30": {"date": "2025-09-30", "dateDisplay": "30.09.2025", "positions": [{"Bezeichnung": "Muster Wachstum AG", "ISIN": "DE000MUSTR03", "WKN": "", "Stueck": 14.0, "Kurswert": 560.0}, {"Bezeichnung": "Muster Innovation Inc", "ISIN": "US00MUSTR04", "WKN": "", "Stueck": 4.0, "Kurswert": 300.0}], "source": "Demo-Daten"}, "2026-03-31": {"date": "2026-03-31", "dateDisplay": "31.03.2026", "positions": [{"Bezeichnung": "Muster Wachstum AG", "ISIN": "DE000MUSTR03", "WKN": "", "Stueck": 16.0, "Kurswert": 640.0}, {"Bezeichnung": "Muster Innovation Inc", "ISIN": "US00MUSTR04", "WKN": "", "Stueck": 5.0, "Kurswert": 390.0}], "source": "Demo-Daten"}, "2026-07-01": {"date": "2026-07-01", "dateDisplay": "01.07.2026", "positions": [{"Bezeichnung": "Muster Wachstum AG", "ISIN": "DE000MUSTR03", "WKN": "", "Stueck": 16.0, "Kurswert": 700.0}, {"Bezeichnung": "Muster Innovation Inc", "ISIN": "US00MUSTR04", "WKN": "", "Stueck": 5.0, "Kurswert": 410.0}], "source": "Demo-Daten"}};
-  const TR_DEPOSITS_SEED = [{"date": "2025-01-15", "amount": 500.0, "note": "Trade Republic: Ueberweisung", "id": "tr-demo-01"}, {"date": "2025-04-15", "amount": 300.0, "note": "Trade Republic: Ueberweisung", "id": "tr-demo-02"}, {"date": "2025-07-15", "amount": 300.0, "note": "Trade Republic: Ueberweisung", "id": "tr-demo-03"}, {"date": "2025-10-15", "amount": 200.0, "note": "Trade Republic: Ueberweisung", "id": "tr-demo-04"}, {"date": "2026-01-15", "amount": 200.0, "note": "Trade Republic: Ueberweisung", "id": "tr-demo-05"}, {"date": "2026-04-15", "amount": 150.0, "note": "Trade Republic: Ueberweisung", "id": "tr-demo-06"}];
-  const TR_CURRENT_PRICES_SEED = {"DE000MUSTR03": 44.5, "US00MUSTR04": 82.3};
-
+  const REGION_PRESETS = { "MSCI World": MSCI_WORLD_REGIONS, "MSCI Emerging Markets": MSCI_EM_REGIONS };
+  ["Nordamerika", "Europa", "Japan", "Asien-Pazifik (ex Japan)", "Asien (Schwellenländer)", "EMEA (Schwellenländer)", "Lateinamerika", "Sonstige"].forEach((r) => { REGION_PRESETS[r] = { [r]: 100 }; });
+  const SECTOR_PRESETS = { "MSCI World": MSCI_WORLD_SECTORS, "MSCI Emerging Markets": MSCI_EM_SECTORS };
+  Object.keys(MSCI_WORLD_SECTORS).forEach((r) => { SECTOR_PRESETS[r] = { [r]: 100 }; });
+  function loadWeightAssign() {
+    const r = storage.get("weightassign");
+    if (!r) return {};
+    try { return JSON.parse(r.value); } catch (e) { return {}; }
+  }
+  function saveWeightAssign(map) { storage.set("weightassign", JSON.stringify(map)); }
+  function presetGuess(name) {
+    if (/msci\s*world/i.test(name || "")) return "MSCI World";
+    if (/emerging|schwellen/i.test(name || "")) return "MSCI Emerging Markets";
+    return "";
+  }
+  function currentPreset(kind, pos, assign) {
+    const a = assign[pos.ISIN] && assign[pos.ISIN][kind];
+    return a !== undefined ? a : presetGuess(pos.Bezeichnung);
+  }
+  function weightsMap(kind, positions) {
+    const presets = kind === "region" ? REGION_PRESETS : SECTOR_PRESETS;
+    const assign = loadWeightAssign();
+    const out = {};
+    for (const p of positions) {
+      const key = currentPreset(kind, p, assign);
+      if (key && presets[key]) out[p.ISIN] = presets[key];
+    }
+    return out;
+  }
+  function renderWeightAssignHtml(positions) {
+    const assign = loadWeightAssign();
+    const opts = (presets, sel) => '<option value="">– nicht zugeordnet –</option>'
+      + Object.keys(presets).map((k) => '<option value="' + escHtml(k) + '"' + (k === sel ? " selected" : "") + ">" + escHtml(k) + "</option>").join("");
+    const rows = positions.filter((p) => p.Stueck > 0.0001).map((p) =>
+      '<div class="wa-row"><div class="wa-name">' + escHtml(p.Bezeichnung) + '<span class="ku-isin">' + p.ISIN + "</span></div>"
+      + '<select class="wa-select" data-isin="' + p.ISIN + '" data-kind="region" aria-label="Region">' + opts(REGION_PRESETS, currentPreset("region", p, assign)) + "</select>"
+      + '<select class="wa-select" data-isin="' + p.ISIN + '" data-kind="sector" aria-label="Branche">' + opts(SECTOR_PRESETS, currentPreset("sector", p, assign)) + "</select></div>").join("");
+    return `
+        <div class="card">
+          <h2>🌍 Regionen &amp; Branchen zuordnen</h2>
+          <p class="lead">Für die Charts „Regionen“ und „Branchen“: Was entspricht jede Position? Index-ETFs bekommen die MSCI-Verteilung, Einzelaktien einfach ein Land bzw. eine Branche.</p>
+          ${rows || '<div class="empty">Keine aktiven Positionen.</div>'}
+        </div>`;
+  }
 
   // pdf.js braucht einen Web-Worker. Damit auch der komplett offline funktioniert (keine
   // CDN-URL), ist der Worker-Code als <script type="javascript/worker"> mit eingebettet
@@ -147,10 +172,6 @@
   }
   function saveSnapshot(depot, snap) { storage.set(depot + ":snapshot:" + snap.date, JSON.stringify(snap)); }
   function deleteSnapshot(depot, iso) { storage.remove(depot + ":snapshot:" + iso); }
-  function seedIfEmpty(depot, seedData) {
-    if (storage.list(depot + ":snapshot:").length > 0) return;
-    for (const iso in seedData) saveSnapshot(depot, seedData[iso]);
-  }
 
   function loadDeposits(depot) {
     const res = storage.get(depot + ":deposits");
@@ -165,11 +186,6 @@
     try { return JSON.parse(res.value); } catch (e) { return {}; }
   }
   function saveCurrentPrices(depot, prices) { storage.set(depot + ":currentPrices", JSON.stringify(prices)); }
-
-  function seedDepositsAndPricesIfEmpty(depot, depositsSeed, pricesSeed) {
-    if (storage.get(depot + ":deposits") === null) saveDeposits(depot, depositsSeed);
-    if (storage.get(depot + ":currentPrices") === null) saveCurrentPrices(depot, pricesSeed);
-  }
 
   // ============================================================
   // Manuell hinzugefuegte Aktien-/ETF-Positionen (z.B. Einzelkaeufe, die nicht ueber
@@ -203,16 +219,17 @@
     return { ...snapshot, positions: Object.values(posByIsin) };
   }
 
+
   // ============================================================
   // Depot-Konfiguration (ING DiBa / Trade Republic) + Migration
   // ============================================================
   const DEPOTS = {
     ing: {
-      label: "ING DiBa", seedSnapshots: SEED_DATA, seedDeposits: DEPOSITS_SEED, seedPrices: CURRENT_PRICES_SEED,
+      label: "ING DiBa",
       supportsPdfUpload: true,
     },
     tr: {
-      label: "Trade Republic", seedSnapshots: TR_SEED_DATA, seedDeposits: TR_DEPOSITS_SEED, seedPrices: TR_CURRENT_PRICES_SEED,
+      label: "Trade Republic",
       supportsPdfUpload: false,
     },
   };
@@ -1056,7 +1073,22 @@
         tr: { snapshots: loadSnapshots("tr"), deposits: loadDeposits("tr"), currentPrices: loadCurrentPrices("tr") },
         accounts: {},
         exportedAt: new Date().toISOString(),
+        version: 2,
+        symbols: loadSymbols(),
+        weightAssign: loadWeightAssign(),
+        accountStarts: {},
+        priceHistory: {},
       };
+      backup.ing.manualPositions = loadManualPositions("ing");
+      backup.tr.manualPositions = loadManualPositions("tr");
+      for (const accId of Object.keys(ACCOUNTS)) {
+        const r = storage.get("accstart:" + accId);
+        if (r) { try { backup.accountStarts[accId] = JSON.parse(r.value); } catch (e) { /* ignorieren */ } }
+      }
+      for (const k of storage.list("pricehist:")) {
+        const r = storage.get(k);
+        if (r) { try { backup.priceHistory[k.slice("pricehist:".length)] = JSON.parse(r.value); } catch (e) { /* ignorieren */ } }
+      }
       for (const accId of Object.keys(ACCOUNTS)) {
         backup.accounts[accId] = { transactions: loadAccountTransactions(accId), recurring: loadRecurringRules(accId) };
       }
@@ -1140,7 +1172,7 @@
         }
       });
     }
-    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   async function runBackupImport(file) {
@@ -1163,7 +1195,28 @@
           totalDeps += d.deposits.length;
         }
         if (d.currentPrices) saveCurrentPrices(depotKey, { ...loadCurrentPrices(depotKey), ...d.currentPrices });
+        if (Array.isArray(d.manualPositions)) {
+          const list = loadManualPositions(depotKey);
+          for (const m of d.manualPositions) {
+            const i = list.findIndex((x) => x.ISIN === m.ISIN);
+            if (i >= 0) list[i] = m; else list.push(m);
+          }
+          saveManualPositions(depotKey, list);
+        }
       }
+      // Ab Backup-Version 2: Startsalden, Kursverlaeufe, Symbole, Regionen-/Branchen-Zuordnung
+      if (backup.accountStarts) {
+        for (const accId of Object.keys(ACCOUNTS)) {
+          const v = backup.accountStarts[accId];
+          if (v && typeof v.startBalance === "number" && v.startDate) {
+            ACCOUNTS[accId].startBalance = v.startBalance; ACCOUNTS[accId].startDate = v.startDate;
+            storage.set("accstart:" + accId, JSON.stringify(v));
+          }
+        }
+      }
+      if (backup.priceHistory) for (const isin of Object.keys(backup.priceHistory)) savePriceHistory(isin, backup.priceHistory[isin]);
+      if (backup.symbols) saveSymbols(Object.assign({}, loadSymbols(), backup.symbols));
+      if (backup.weightAssign) saveWeightAssign(Object.assign({}, loadWeightAssign(), backup.weightAssign));
       let totalTxns = 0;
       if (backup.accounts) {
         for (const accId of Object.keys(ACCOUNTS)) {
@@ -1271,17 +1324,28 @@
     return best;
   }
 
-  function loadCombinedData() {
-    const ing = loadSingleDepotData("ing");
-    const tr = loadSingleDepotData("tr");
-    const deposits = [...ing.deposits, ...tr.deposits].sort((a, b) => a.date.localeCompare(b.date));
+  // Ein-/Ausblenden in der Gesamtuebersicht (Gruppen "grp:depots"/"grp:accounts" sowie einzelne Depots/Konten)
+  function loadCombinedHidden() {
+    try { return new Set(JSON.parse(localStorage.getItem("ui:combinedHidden") || "[]")); } catch (e) { return new Set(); }
+  }
+  function saveCombinedHidden(set) {
+    try { localStorage.setItem("ui:combinedHidden", JSON.stringify(Array.from(set))); } catch (e) { /* ignorieren */ }
+  }
+  function shownDepotKeys() {
+    const h = loadCombinedHidden();
+    return h.has("grp:depots") ? [] : Object.keys(DEPOTS).filter((k) => !h.has(k));
+  }
 
-    const allDates = Array.from(new Set([...ing.snapshots.map((s) => s.date), ...tr.snapshots.map((s) => s.date)])).sort();
+  function loadCombinedData() {
+    const keys = shownDepotKeys();
+    const parts = keys.map((k) => loadSingleDepotData(k));
+    const deposits = [].concat(...parts.map((p) => p.deposits)).sort((a, b) => a.date.localeCompare(b.date));
+
+    const allDates = Array.from(new Set([].concat(...parts.map((p) => p.snapshots.map((s) => s.date))))).sort();
     const combinedSnapshots = allDates.map((date) => {
-      const ingSnap = snapshotAtOrBefore(ing.snapshots, date);
-      const trSnap = snapshotAtOrBefore(tr.snapshots, date);
       const posByIsin = {};
-      for (const snap of [ingSnap, trSnap]) {
+      for (const part of parts) {
+        const snap = snapshotAtOrBefore(part.snapshots, date);
         if (!snap) continue;
         for (const p of snap.positions) {
           if (!posByIsin[p.ISIN]) posByIsin[p.ISIN] = { Bezeichnung: p.Bezeichnung, ISIN: p.ISIN, WKN: p.WKN || "", Stueck: 0, Kurswert: 0 };
@@ -1289,7 +1353,7 @@
           posByIsin[p.ISIN].Kurswert += p.Kurswert;
         }
       }
-      return { date, dateDisplay: isoToDisplay(date), positions: Object.values(posByIsin), source: "Kombiniert aus ING DiBa + Trade Republic" };
+      return { date, dateDisplay: isoToDisplay(date), positions: Object.values(posByIsin), source: "Kombiniert aus " + keys.map((k) => DEPOTS[k].label).join(" + ") };
     });
 
     const latest = combinedSnapshots.length ? combinedSnapshots[combinedSnapshots.length - 1] : null;
@@ -1298,7 +1362,7 @@
       depot: "combined", cfg: { label: "Gesamtübersicht", supportsPdfUpload: false },
       snapshotsObj: null, isoDates: allDates, deposits, realSnapshots: combinedSnapshots, currentPrices: {},
       todaySnap: null, snapshots: combinedSnapshots, latest, first, latestReal: latest,
-      _ing: ing, _tr: tr,
+      _parts: parts, _keys: keys,
     };
   }
 
@@ -2499,13 +2563,208 @@
     refresh();
   }
 
-  function loadSampleData() {
-    localStorage.removeItem("meta:noseed");
-    seedAll();
-    renderDashboard();
+  // Leeres Depot: Ersteinrichtung per PDF (ING) oder von Hand, statt einer Sackgasse
+  const MONTH_NAMES_DE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+
+  // Monats-/Jahresansicht der Einzahlungen (Reiter "Daten"), live ohne Re-Render
+  function setupDepositMonthNav() {
+    const table = document.getElementById("depTable");
+    const monthSel = document.getElementById("depMonthSel");
+    const yearSel = document.getElementById("depYearSel");
+    if (!table || !monthSel || !yearSel) return;
+    const st = depFilterState;
+    const years = new Set(Array.from(table.querySelectorAll("tbody tr")).map((r) => (r.getAttribute("data-date") || "").slice(0, 4)).filter(Boolean));
+    years.add(todayIsoLocal().slice(0, 4));
+    function sync() {
+      if (st.year !== "all") years.add(st.year);
+      yearSel.innerHTML = '<option value="all">Alle Jahre</option>' + Array.from(years).sort().reverse().map((y) => '<option value="' + y + '">' + y + "</option>").join("");
+      yearSel.value = st.year;
+      monthSel.value = st.year === "all" ? "all" : st.month;
+      monthSel.disabled = st.year === "all";
+    }
+    function apply() {
+      const prefix = st.year === "all" ? "" : (st.month === "all" ? st.year : st.year + "-" + st.month);
+      const label = st.year === "all" ? "Alle Einzahlungen" : (st.month === "all" ? "Jahr " + st.year : MONTH_NAMES_DE[parseInt(st.month, 10) - 1] + " " + st.year);
+      let visible = 0, sum = 0;
+      table.querySelectorAll("tbody tr").forEach((row) => {
+        const match = !prefix || (row.getAttribute("data-date") || "").startsWith(prefix);
+        row.style.display = match ? "" : "none";
+        if (match) { visible++; sum += parseFloat(row.getAttribute("data-amount")) || 0; }
+      });
+      document.getElementById("depEmpty").style.display = visible === 0 ? "block" : "none";
+      document.getElementById("depSummary").innerHTML = "<b>" + label + "</b> · " + visible + " Einzahlung(en)"
+        + '<div class="month-sums"><span>Summe <b>' + fmtEur(sum) + "</b></span></div>";
+    }
+    function shift(delta) {
+      if (st.year === "all") return;
+      let y = parseInt(st.year, 10);
+      if (st.month === "all") y += delta;
+      else {
+        let m = parseInt(st.month, 10) + delta;
+        if (m < 1) { m = 12; y--; } else if (m > 12) { m = 1; y++; }
+        st.month = String(m).padStart(2, "0");
+      }
+      st.year = String(y);
+      sync(); apply();
+    }
+    monthSel.addEventListener("change", () => { st.month = monthSel.value; apply(); });
+    yearSel.addEventListener("change", () => { st.year = yearSel.value; sync(); apply(); });
+    document.getElementById("depPrev").addEventListener("click", () => shift(-1));
+    document.getElementById("depNext").addEventListener("click", () => shift(1));
+    document.getElementById("depFilterReset").addEventListener("click", () => {
+      st.year = todayIsoLocal().slice(0, 4); st.month = todayIsoLocal().slice(5, 7);
+      sync(); apply();
+    });
+    sync(); apply();
   }
 
-  // Leeres Depot: Ersteinrichtung per PDF (ING) oder von Hand, statt einer Sackgasse
+  // ============================================================
+  // Positions-Details (Tipp auf eine Position): Stueck, Kaufpreis, Rendite seit Kauf, Verlauf
+  // ============================================================
+  // Einstandswert (geschaetzt): Wert beim ersten Auftauchen + Stueck-Zuwaechse x Kurs am Stichtag,
+  // bei Verkaeufen anteilig verringert, + Einzahlungen nach dem letzten Stichtag + manuelle Kaeufe.
+  function positionCost(view, isin) {
+    const snaps = view.realSnapshots;
+    let cost = 0, prev = 0, started = false;
+    for (const s of snaps) {
+      const p = s.positions.find((x) => x.ISIN === isin);
+      const st = p ? p.Stueck : 0;
+      const unit = p && p.Stueck ? p.Kurswert / p.Stueck : 0;
+      if (!started) {
+        if (st > 0) { cost = p.Kurswert; started = true; prev = st; }
+        continue;
+      }
+      if (st > prev + 1e-9) cost += (st - prev) * unit;
+      else if (st < prev - 1e-9) cost = prev ? cost * (st / prev) : 0;
+      prev = st;
+    }
+    const last = snaps.length ? snaps[snaps.length - 1] : null;
+    if (last) {
+      const lastPos = last.positions.find((x) => x.ISIN === isin);
+      const total = last.positions.reduce((a, p) => a + p.Kurswert, 0);
+      for (const dep of view.deposits) {
+        if (dep.date <= last.date || !(dep.amount > 0)) continue;
+        if (dep.isin) { if (dep.isin === isin) cost += dep.amount; }
+        else if (lastPos && total) cost += dep.amount * (lastPos.Kurswert / total);
+      }
+    }
+    for (const m of (view.manualPositions || [])) {
+      if (m.ISIN === isin) cost += m.Einstand != null ? m.Einstand : m.Stueck * m.Kurs;
+    }
+    return cost;
+  }
+
+  function positionSeries(views, isin) {
+    const map = new Map();
+    views.forEach((v) => v.snapshots.forEach((s) => {
+      const p = s.positions.find((x) => x.ISIN === isin);
+      if (p && p.Stueck) map.set(s.date, p.Kurswert / p.Stueck);
+    }));
+    const h = loadPriceHistory(isin);
+    if (h && h.dates) h.dates.forEach((d, i) => map.set(d, h.closes[i]));
+    const today = todayIsoLocal();
+    const cp = views.map((v) => v.currentPrices && v.currentPrices[isin]).find((x) => x > 0);
+    if (cp && !map.has(today)) map.set(today, cp);
+    const dates = Array.from(map.keys()).sort();
+    return { dates, prices: dates.map((d) => map.get(d)) };
+  }
+
+  const POS_RANGES = [["1w", "1W", 7], ["1m", "1M", 30], ["3m", "3M", 91], ["6m", "6M", 182], ["1y", "1J", 365], ["max", "Max", 0]];
+  let posRange = "max";
+  let posSheetState = null;
+
+  function drawPosChart() {
+    if (!posSheetState) return;
+    const el = document.getElementById("posChart");
+    const { series, avgPrice } = posSheetState;
+    const days = (POS_RANGES.find((r) => r[0] === posRange) || POS_RANGES[5])[2];
+    const today = todayIsoLocal();
+    let startIso = "";
+    if (days) { const d = parseIsoLocal(today); d.setDate(d.getDate() - days); startIso = fmtIsoLocal(d); }
+    let idx = series.dates.map((d, i) => i).filter((i) => !startIso || series.dates[i] >= startIso);
+    const prevIdx = startIso ? series.dates.map((d, i) => i).filter((i) => series.dates[i] < startIso).pop() : undefined;
+    const inRange = idx.length;
+    if (prevIdx !== undefined) idx = [prevIdx].concat(idx);
+    if (inRange < 1 || idx.length < 2) {
+      if (typeof Plotly !== "undefined") { try { Plotly.purge(el); } catch (e) { /* ignorieren */ } }
+      el.innerHTML = '<div class="empty" style="padding:24px 8px">Für diesen Zeitraum liegen zu wenige Kurspunkte vor. Im Reiter „Kurse“ kannst du weitere Kurse eintragen.</div>';
+      return;
+    }
+    el.innerHTML = "";
+    const pc = getPlotColors();
+    const xs = idx.map((i) => series.dates[i]), ys = idx.map((i) => series.prices[i]);
+    const traces = [{
+      x: xs, y: ys, type: "scatter", mode: ys.length <= 40 ? "lines+markers" : "lines", name: "Kurs",
+      line: { color: pc.line, width: 2.5, shape: "linear" }, marker: { size: 6, color: pc.line, line: { color: pc.card, width: 2 } },
+      hovertemplate: "%{x|%d.%m.%Y}<br>%{y:,.2f} €<extra></extra>",
+    }];
+    if (avgPrice > 0) {
+      traces.push({
+        x: [startIso || xs[0], xs[xs.length - 1]], y: [avgPrice, avgPrice], type: "scatter", mode: "lines", name: "Ø Kaufpreis",
+        line: { color: pc.warn, width: 1.5, dash: "dash" }, hovertemplate: "Ø Kaufpreis %{y:,.2f} €<extra></extra>",
+      });
+    }
+    proPlot("posChart", traces, {
+      height: isMobile() ? 240 : 300, margin: { t: 28, l: 10, r: 10, b: 30 }, showlegend: true,
+      xaxis: { type: "date", range: [startIso || xs[0], today > xs[xs.length - 1] ? today : xs[xs.length - 1]] },
+      yaxis: { tickformat: ",.2f", ticksuffix: " €" }, hovermode: "x unified",
+    });
+  }
+
+  function openPositionSheet(isin) {
+    const keys = currentDepot === "combined" ? shownDepotKeys() : [currentDepot];
+    const views = keys.map((k) => loadSingleDepotData(k));
+    let stueck = 0, value = 0, cost = 0, total = 0, name = isin;
+    views.forEach((v) => {
+      if (!v.latest) return;
+      v.latest.positions.forEach((p) => {
+        total += p.Kurswert;
+        if (p.ISIN === isin) { stueck += p.Stueck; value += p.Kurswert; name = p.Bezeichnung; cost += positionCost(v, isin); }
+      });
+    });
+    if (!stueck) return;
+    const price = value / stueck;
+    const avg = cost > 0 ? cost / stueck : 0;
+    const gain = value - cost;
+    const pct = cost > 0 ? gain / cost * 100 : 0;
+    const cls = gain >= 0 ? "positive" : "negative";
+    const sign = gain >= 0 ? "+" : "−";
+    posSheetState = { isin, series: positionSeries(views, isin), avgPrice: avg };
+    document.getElementById("posContent").innerHTML = `
+      <h3 id="posTitle">${escHtml(name)}</h3>
+      <div class="mono pos-isin">${escHtml(isin)}</div>
+      <div class="pos-hero">
+        <div class="pos-value">${fmtEur(value)}</div>
+        ${cost > 0 ? `<span class="hero-badge ${cls}">${sign}${fmtEur(Math.abs(gain))} · ${sign}${Math.abs(pct).toLocaleString("de-DE", { maximumFractionDigits: 2 })} % seit Kauf</span>` : ""}
+      </div>
+      <div class="pos-stats">
+        <div class="pos-stat"><div class="ps-label">Stückzahl</div><div class="ps-value">${stueck.toLocaleString("de-DE", { maximumFractionDigits: 4 })}</div></div>
+        <div class="pos-stat"><div class="ps-label">Aktueller Kurs</div><div class="ps-value">${fmtEur(price)}</div></div>
+        <div class="pos-stat"><div class="ps-label">Ø Kaufpreis</div><div class="ps-value">${avg > 0 ? fmtEur(avg) : "–"}</div></div>
+        <div class="pos-stat"><div class="ps-label">Einstandswert</div><div class="ps-value">${cost > 0 ? fmtEur(cost) : "–"}</div></div>
+        <div class="pos-stat"><div class="ps-label">Rendite seit Kauf</div><div class="ps-value ${cost > 0 ? cls : ""}">${cost > 0 ? sign + Math.abs(pct).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " %" : "–"}</div></div>
+        <div class="pos-stat"><div class="ps-label">Anteil am Depot</div><div class="ps-value">${total ? (value / total * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "0"} %</div></div>
+      </div>
+      <div class="pos-ranges" role="group" aria-label="Zeitraum">
+        ${POS_RANGES.map((r) => '<button type="button" class="range-btn' + (r[0] === posRange ? " active" : "") + '" data-prange="' + r[0] + '">' + r[1] + "</button>").join("")}
+      </div>
+      <div id="posChart"></div>
+      <div class="small-hint">Kaufpreis und Einstandswert sind geschätzt: aus den Stichtagen (Zukäufe zum Kurs des Stichtags), Einzahlungen nach dem letzten Stichtag und manuell eingetragenen Käufen. Bestand, der schon beim ersten Stichtag vorhanden war, zählt mit dem damaligen Wert.</div>`;
+    document.querySelectorAll("#posContent [data-prange]").forEach((b) => {
+      b.addEventListener("click", () => {
+        posRange = b.getAttribute("data-prange");
+        document.querySelectorAll("#posContent [data-prange]").forEach((x) => x.classList.toggle("active", x === b));
+        drawPosChart();
+      });
+    });
+    document.getElementById("posSheet").classList.add("open");
+    drawPosChart();
+  }
+  function closePositionSheet() {
+    document.getElementById("posSheet").classList.remove("open");
+    posSheetState = null;
+  }
+
   function renderEmptyDepot(depotKey) {
     const cfg = DEPOTS[depotKey];
     headerSub.textContent = cfg.label + " · noch keine Daten";
@@ -2531,9 +2790,7 @@
         <button class="btn primary block" id="emptyCreateBtn" type="button">Depot anlegen</button>
         <p class="small-hint">Weitere Positionen, Einzahlungen und Kurse ergänzt du danach im Reiter „Daten“.</p>
       </div>
-      <div class="card">
-        <button class="btn block" id="emptySampleBtn" type="button" style="margin-top:0">Beispieldaten laden</button>
-      </div>`;
+      `;
     document.getElementById("emptyCreateBtn").addEventListener("click", () => {
       const date = document.getElementById("emptyDate").value;
       const name = document.getElementById("emptyName").value.trim();
@@ -2545,14 +2802,73 @@
       logStatus("✓ Depot angelegt.", "success");
       renderDashboard();
     });
-    document.getElementById("emptySampleBtn").addEventListener("click", loadSampleData);
     const dz = document.getElementById("dropzone"), fi = document.getElementById("fileInput");
     if (dz && fi) {
       dz.addEventListener("click", () => fi.click());
       fi.addEventListener("change", (e) => { handleFiles(e.target.files); fi.value = ""; });
     }
   }
+  function renderWealthCard() {
+    const hidden = loadCombinedHidden();
+    const today = todayIsoLocal();
+    const depots = Object.keys(DEPOTS).map((k) => {
+      const d = loadSingleDepotData(k);
+      return { key: k, icon: k === "ing" ? "🏦" : "📱", label: DEPOTS[k].label + " Depot", value: d.latest ? d.latest.positions.reduce((a, p) => a + p.Kurswert, 0) : 0 };
+    });
+    const accounts = Object.keys(ACCOUNTS).map((k) => ({ key: k, icon: ACCOUNTS[k].icon, label: ACCOUNTS[k].label, value: computeAccountBalance(k, today) }));
+    const grpDepots = !hidden.has("grp:depots"), grpAccs = !hidden.has("grp:accounts");
+    const included = (grpOn, r) => grpOn && !hidden.has(r.key);
+    const depotSum = depots.filter((r) => included(grpDepots, r)).reduce((a, r) => a + r.value, 0);
+    const accSum = accounts.filter((r) => included(grpAccs, r)).reduce((a, r) => a + r.value, 0);
+    const total = depotSum + accSum;
+    const row = (r, grpOn) => {
+      const on = included(grpOn, r);
+      return '<label class="wealth-row' + (on ? "" : " off") + '"><input type="checkbox" data-hide-key="' + r.key + '"' + (hidden.has(r.key) ? "" : " checked") + '>'
+        + '<span class="wr-label">' + r.icon + " " + escHtml(r.label) + '</span><span class="wr-val">' + (on ? fmtEur(r.value) : "ausgeblendet") + "</span></label>";
+    };
+    const chip = (key, on, title, sum) => '<label class="wealth-chip' + (on ? " on" : "") + '"><input type="checkbox" data-hide-key="' + key + '"' + (on ? " checked" : "") + '>'
+      + '<span class="wc-title">' + title + '</span><span class="wc-val">' + (on ? fmtEur(sum) : "ausgeblendet") + "</span></label>";
+    return `
+        <div class="card wealth-card">
+          <h2>💼 Gesamtvermögen</h2>
+          <div class="wealth-total">${grpDepots || grpAccs ? fmtEur(total) : "–"}</div>
+          <div class="wealth-groups">
+            ${chip("grp:depots", grpDepots, "🏦 Depots gesamt", depotSum)}
+            ${chip("grp:accounts", grpAccs, "💳 Konten gesamt", accSum)}
+          </div>
+          <div class="wealth-list">
+            <h4>Depots</h4>
+            ${depots.map((r) => row(r, grpDepots)).join("")}
+            <h4>Konten</h4>
+            ${accounts.map((r) => row(r, grpAccs)).join("")}
+          </div>
+          <div class="small-hint">Mit den Häkchen blendest du Depots, Konten oder ganze Gruppen aus. Ausgeblendetes zählt nicht mit – auch nicht in den Charts dieser Übersicht.</div>
+        </div>`;
+  }
+  function wireWealthToggles() {
+    dashboardEl.querySelectorAll("[data-hide-key]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const h = loadCombinedHidden();
+        const k = cb.getAttribute("data-hide-key");
+        if (cb.checked) h.delete(k); else h.add(k);
+        saveCombinedHidden(h);
+        renderDashboard();
+      });
+    });
+  }
+
   function renderEmptyCombined() {
+    const anyDepotData = Object.keys(DEPOTS).some((k) => loadSingleDepotData(k).snapshots.length > 0);
+    const anyAccountData = Object.keys(ACCOUNTS).some((k) => loadAccountTransactions(k).length > 0 || ACCOUNTS[k].startBalance !== 0);
+    if (anyDepotData || anyAccountData) {
+      headerSub.textContent = "Gesamtübersicht";
+      dashboardEl.innerHTML = renderWealthCard() + (anyDepotData
+        ? '<div class="card"><div class="empty">Die Depots sind ausgeblendet. Blende sie oben wieder ein, um Charts und Depotwerte zu sehen.</div></div>'
+        : '<div class="card"><p class="lead">Noch keine Depotdaten. Richte ein Depot über das Menü ein.</p></div>');
+      wireWealthToggles();
+      return;
+    }
+
     headerSub.textContent = "Noch keine Depotdaten";
     dashboardEl.innerHTML = `
       <div class="card">
@@ -2561,15 +2877,12 @@
         <button class="btn primary block" data-goto="ing" type="button">🏦 ING DiBa Depot einrichten</button>
         <button class="btn block" data-goto="tr" type="button">📱 Trade Republic Depot einrichten</button>
       </div>
-      <div class="card">
-        <button class="btn block" id="emptySampleBtn" type="button" style="margin-top:0">Beispieldaten laden</button>
-      </div>`;
+      `;
     dashboardEl.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => {
       const sel = document.getElementById("depotSelect");
       sel.value = b.getAttribute("data-goto");
       sel.dispatchEvent(new Event("change"));
     }));
-    document.getElementById("emptySampleBtn").addEventListener("click", loadSampleData);
   }
 
   function renderDashboard() {
@@ -2632,7 +2945,7 @@
     const nameByIsinAll = {};
     for (const snap of snapshots) for (const p of snap.positions) nameByIsinAll[p.ISIN] = p.Bezeichnung;
     const depositRows = [...deposits].reverse().map((d) => `
-      <tr>
+      <tr data-date="${d.date}" data-amount="${d.amount}">
         <td>${isoToDisplay(d.date)}</td>
         <td class="num">${fmtEur(d.amount)}</td>
         <td>${d.isin ? (nameByIsinAll[d.isin] || d.isin) : "Portfolio (anteilig)"}</td>
@@ -2660,8 +2973,8 @@
     const posRows = latestSorted.map((r) => {
       const weight = totalNow ? (r.Kurswert / totalNow) * 100 : 0;
       const color = colorByIsin[r.ISIN];
-      return `<tr>
-        <td><span class="dot" style="background:${color}"></span>${r.Bezeichnung}</td>
+      return `<tr class="pos-row" data-pos-isin="${r.ISIN}" tabindex="0" title="Details anzeigen">
+        <td><span class="dot" style="background:${color}"></span>${r.Bezeichnung}<span class="pos-chev">›</span></td>
         <td class="mono">${r.ISIN}</td>
         <td class="num">${r.Stueck.toLocaleString("de-DE", { maximumFractionDigits: 4 })}</td>
         <td class="num">${fmtEur(r.Kurswert)}</td>
@@ -2676,47 +2989,20 @@
                value="${(currentPrices[p.ISIN] ?? (p.Kurswert / p.Stueck)).toFixed(2)}">
       </div>`).join("");
 
-    const regionBreakdown = computeBlendedBreakdown(latest.positions, REGION_WEIGHTS_BY_ISIN);
-    const sectorBreakdown = computeBlendedBreakdown(latest.positions, SECTOR_WEIGHTS_BY_ISIN);
-
-    let wealthOverviewHtml = "";
-    if (currentDepot === "combined") {
-      const todayIsoW = todayIsoLocal();
-      const depotRows = Object.keys(DEPOTS).map((k) => {
-        const d = loadSingleDepotData(k);
-        return { icon: k === "ing" ? "🏦" : "📱", label: DEPOTS[k].label + " Depot", value: d.latest ? d.latest.positions.reduce((s, p) => s + p.Kurswert, 0) : 0, kind: "Depot" };
-      });
-      const accountRows = Object.keys(ACCOUNTS).map((k) => ({ icon: ACCOUNTS[k].icon, label: ACCOUNTS[k].label, value: computeAccountBalance(k, todayIsoW), kind: "Konto" }));
-      const allRows = [...depotRows, ...accountRows];
-      const grandTotal = allRows.reduce((s, r) => s + r.value, 0);
-      wealthOverviewHtml = `
-      <div class="card">
-        <h2>Vermögensübersicht <span class="sub-h2">– alle Konten &amp; Depots auf einen Blick</span></h2>
-        <div class="table-wrap"><table>
-          <thead><tr><th></th><th>Bezeichnung</th><th>Typ</th><th class="num">Wert</th><th class="num">Anteil</th></tr></thead>
-          <tbody>
-            ${allRows.map((r) => `<tr>
-              <td>${r.icon}</td><td>${r.label}</td><td class="mono">${r.kind}</td>
-              <td class="num">${fmtEur(r.value)}</td>
-              <td class="num">${grandTotal ? (r.value / grandTotal * 100).toFixed(1) : "0.0"} %</td>
-            </tr>`).join("")}
-          </tbody>
-          <tfoot><tr style="font-weight:700"><td></td><td>Gesamtvermögen</td><td></td><td class="num">${fmtEur(grandTotal)}</td><td class="num">100 %</td></tr></tfoot>
-        </table></div>
-      </div>`;
-    }
+    const regionBreakdown = computeBlendedBreakdown(latest.positions, weightsMap("region", latest.positions));
+    const sectorBreakdown = computeBlendedBreakdown(latest.positions, weightsMap("sector", latest.positions));
 
     dashboardEl.innerHTML = `
-      ${wealthOverviewHtml}
       ${tabsHtml(currentDepot === "combined"
         ? [["overview", "📊", "Übersicht"], ["charts", "📈", "Charts"]]
         : [["overview", "📊", "Übersicht"], ["charts", "📈", "Charts"], ["kurse", "💶", "Kurse"], ["steuer", "🧮", "Steuer"], ["data", "🗂", "Daten"]], activeTab)}
 
       <div class="tab-panel" id="tab-overview" style="display:${activeTab === "overview" ? "block" : "none"}">
+        ${currentDepot === "combined" ? renderWealthCard() : ""}
         <div class="hero-card">
           <div class="hero-top">
             <div>
-              <div class="hero-label">Depotwert · Stand ${isoToDisplay(latest.date)}</div>
+              <div class="hero-label">${currentDepot === "combined" ? "Depotwert (eingeblendete Depots)" : "Depotwert"} · Stand ${isoToDisplay(latest.date)}</div>
               <div class="hero-value">${fmtEur(totalNow)}</div>
               ${heroBadge}
             </div>
@@ -2726,6 +3012,7 @@
 
         <div class="card">
           <h2>Positionen (Stand ${isoToDisplay(latest.date)}${todaySnap ? " <span class=\"est-badge\">aktualisiert</span>" : ""})</h2>
+          <p class="small-hint" style="margin:-4px 0 8px;text-align:center">Tippe auf eine Position für Details und Verlauf.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Wertpapier</th><th>ISIN</th><th class="num">Stück</th><th class="num">Kurswert</th><th class="num">Gewichtung</th></tr></thead>
             <tbody>${posRows}</tbody>
@@ -2789,6 +3076,8 @@
           bzw. im Reiter „Kurse“ von Hand ein.</div>
         </div>`}
 
+        ${renderWeightAssignHtml(latest.positions)}
+
         <div class="card">
           <h2>Position manuell hinzufügen <span class="sub-h2">– z. B. Einzelkäufe außerhalb von Sparplan/PDF-Import</span></h2>
           <div class="deposit-form">
@@ -2830,10 +3119,23 @@
           einzelner Kauf) – dann wird sie in der Hochrechnung vollständig diesem ETF zugerechnet. Ohne Auswahl wird
           sie anteilig nach der aktuellen Portfolio-Aufteilung investiert (z. B. für einen breiten Sparplan über
           alle Positionen).</div>
-          ${deposits.length ? `<div class="table-wrap"><table>
+          ${deposits.length ? `
+          <div class="month-nav">
+            <button class="btn" id="depPrev" type="button" aria-label="Vorheriger Zeitraum">◀</button>
+            <select id="depMonthSel" aria-label="Monat">
+              <option value="all">Ganzes Jahr</option>
+              ${MONTH_NAMES_DE.map((n, i) => `<option value="${String(i + 1).padStart(2, "0")}">${n}</option>`).join("")}
+            </select>
+            <select id="depYearSel" aria-label="Jahr"><option value="all">Alle Jahre</option></select>
+            <button class="btn" id="depNext" type="button" aria-label="Nächster Zeitraum">▶</button>
+          </div>
+          <div class="month-summary" id="depSummary"></div>
+          <div style="margin-bottom:10px"><button class="btn" id="depFilterReset" type="button">Aktueller Monat</button></div>
+          <div class="table-wrap"><table id="depTable">
             <thead><tr><th>Datum</th><th class="num">Betrag</th><th>Ziel-ETF</th><th>Notiz</th><th></th></tr></thead>
             <tbody>${depositRows}</tbody>
-          </table></div>` : `<div class="empty" style="padding:16px">Noch keine Einzahlungen eingetragen.</div>`}
+          </table></div>
+          <div class="empty" id="depEmpty" style="display:none;padding:16px">Keine Einzahlungen in diesem Zeitraum.</div>` : `<div class="empty" style="padding:16px">Noch keine Einzahlungen eingetragen.</div>`}
         </div>
 
         <div class="card">
@@ -2991,6 +3293,13 @@
     // ---- Event handlers ----
     wireTabs();
     wireSubtabs();
+    if (currentDepot === "combined") wireWealthToggles();
+    dashboardEl.querySelectorAll("tr.pos-row").forEach((tr) => {
+      const open = () => openPositionSheet(tr.getAttribute("data-pos-isin"));
+      tr.addEventListener("click", open);
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+    });
+    setupDepositMonthNav();
     dashboardEl.querySelectorAll(".range-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         chartRange = btn.getAttribute("data-range");
@@ -3053,6 +3362,7 @@
         const list = loadDeposits(currentDepot);
         list.push({ id: uid(), date: dateVal, amount: amountVal, note: noteVal, isin: isinVal });
         saveDeposits(currentDepot, list);
+        depFilterState.year = dateVal.slice(0, 4); depFilterState.month = dateVal.slice(5, 7); // neue Einzahlung sofort sichtbar
         renderDashboard();
       });
     }
@@ -3082,8 +3392,11 @@
         }
         const list = loadManualPositions(currentDepot);
         const existing = list.find((m) => m.ISIN === isin);
-        if (existing) { existing.Stueck += shares; existing.Kurs = price; existing.Bezeichnung = name || existing.Bezeichnung; }
-        else list.push({ ISIN: isin, Bezeichnung: name, Stueck: shares, Kurs: price });
+        if (existing) {
+          const prevCost = existing.Einstand != null ? existing.Einstand : existing.Stueck * existing.Kurs;
+          existing.Einstand = prevCost + shares * price;
+          existing.Stueck += shares; existing.Kurs = price; existing.Bezeichnung = name || existing.Bezeichnung;
+        } else list.push({ ISIN: isin, Bezeichnung: name, Stueck: shares, Kurs: price, Einstand: shares * price });
         saveManualPositions(currentDepot, list);
         // Kurs gleich auch in die "Aktuelle Kurse"-Liste uebernehmen, praktisch fuer kuenftige Hochrechnungen
         const prices = loadCurrentPrices(currentDepot);
@@ -3111,6 +3424,16 @@
       dropzoneEl.addEventListener("drop", (e) => { if (e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
     }
 
+    dashboardEl.querySelectorAll(".wa-select").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const map = loadWeightAssign();
+        const isin = sel.getAttribute("data-isin");
+        map[isin] = Object.assign({}, map[isin]);
+        map[isin][sel.getAttribute("data-kind")] = sel.value;
+        saveWeightAssign(map);
+        logStatus("✓ Zuordnung gespeichert.", "success");
+      });
+    });
     if (currentDepot !== "combined") {
       if (activeTab === "kurse") wireKurseTab(currentDepot, view);
       if (activeTab === "steuer") wireSteuerTab(currentDepot, view);
@@ -3230,24 +3553,16 @@
   // ============================================================
   // Alle Daten zuruecksetzen (mit Bestaetigungsfenster)
   // ============================================================
-  function seedAll() {
-    if (localStorage.getItem("meta:noseed") === "1") return; // nach "Alle Daten löschen": leer bleiben
-    seedIfEmpty("ing", SEED_DATA);
-    seedDepositsAndPricesIfEmpty("ing", DEPOSITS_SEED, CURRENT_PRICES_SEED);
-    seedIfEmpty("tr", TR_SEED_DATA);
-    seedDepositsAndPricesIfEmpty("tr", TR_DEPOSITS_SEED, TR_CURRENT_PRICES_SEED);
-  }
   // Loescht nur die Schluessel dieser App (nicht den ganzen localStorage - auf GitHub Pages
   // teilen sich alle Projekte desselben Kontos den Speicher). Die Darstellung (Theme) bleibt.
   function resetAllData() {
     const prefixes = ["ing:", "tr:", "acc_", "pricehist:", "accstart:", "ui:", "snapshot:"];
-    const exact = ["pricesymbols", "deposits", "currentPrices"];
+    const exact = ["pricesymbols", "weightassign", "deposits", "currentPrices"];
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.filter((k) => prefixes.some((p) => k.indexOf(p) === 0) || exact.indexOf(k) >= 0).forEach((k) => localStorage.removeItem(k));
     for (const id of Object.keys(ACCOUNTS)) Object.assign(ACCOUNTS[id], ACCOUNT_DEFAULTS[id]);
     collapsedCards = {};
-    localStorage.setItem("meta:noseed", "1"); // Beispieldaten NICHT neu anlegen: App bleibt komplett leer
     currentDepot = "combined";
     activeTab = "overview"; chartTab = "verlauf"; accChartTab = "balance";
     txnFilterState = { query: "", year: todayIsoLocal().slice(0, 4), month: todayIsoLocal().slice(5, 7) };
@@ -3275,14 +3590,17 @@
     if (!resetCheck.checked) return;
     closeResetModal();
     resetAllData();
-    logStatus("✓ Alle gespeicherten Daten wurden gelöscht (auch die Beispieldaten). Die App ist jetzt leer.", "success");
+    logStatus("✓ Alle gespeicherten Daten wurden gelöscht. Die App ist jetzt leer.", "success");
   });
+
+  document.getElementById("posClose").addEventListener("click", closePositionSheet);
+  document.getElementById("posSheet").addEventListener("click", (e) => { if (e.target.id === "posSheet") closePositionSheet(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closePositionSheet(); } });
 
   // ============================================================
   // Init
   // ============================================================
   dashboardEl.innerHTML = `<div class="card"><div class="empty">Lädt gespeicherte Daten …</div></div>`;
   migrateLegacyDataToIng();
-  seedAll();
   renderDashboard();
 })();
